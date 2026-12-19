@@ -34,7 +34,13 @@ public final class NearbyProgram {
     public private(set) var isDemo = false
     public private(set) var demoAnswer = ""
     public private(set) var demoReady = false
-    public static let sample = "I’m at a festival with no cell service. Write a short message asking my friends to meet at the blue tent at 6 pm."
+    /// The QR code on Mesh's Verify screen contains the temporary public ID
+    /// only. Scanning it neither supplies the phrase nor authorizes a guest.
+    public var verificationCode: String? {
+        guard phase == .inviting, let radio else { return nil }
+        return "btm:" + radio.localID.hex
+    }
+    public static let sample = "Write a short text to my friends: meet at the blue tent at 6 pm. Reply with only the text message."
     public var isRunning: Bool {
         switch phase { case .idle, .ended: false; default: true }
     }

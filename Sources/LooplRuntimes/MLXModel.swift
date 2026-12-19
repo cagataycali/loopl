@@ -115,7 +115,7 @@ public actor MLXModel: Model {
 
     private func snapshot() -> (ModelContainer, ModelSpec, GenerationParams, Bool, (@Sendable (GenerationTrace) -> Void)?)? {
         guard let container, let spec else { return nil }
-        return (container, spec, params, isVLM, trace)
+        return (container, spec, params.forRequest, isVLM, trace)
     }
 
     /// `Model.stream`: prompt → MLX decode → `StreamEvent`s. Tool-call

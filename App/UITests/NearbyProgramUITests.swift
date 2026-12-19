@@ -1,5 +1,6 @@
 #if LOOPL_MESH
 import XCTest
+import Vision
 
 @MainActor
 final class NearbyProgramUITests: XCTestCase {
@@ -83,8 +84,27 @@ final class NearbyProgramUITests: XCTestCase {
         try tap("mesh-demo", in: app)
         XCTAssertTrue(app.staticTexts["mesh-phrase"].waitForExistence(timeout: 5))
         capture("mesh-invite")
+        let phrase = app.staticTexts["mesh-phrase"].label
+        try tap("mesh-show-code", in: app)
+        let code = app.descendants(matching: .any).matching(identifier: "mesh-verification-code").firstMatch
+        XCTAssertTrue(code.waitForExistence(timeout: 10))
+        XCTAssertFalse(app.staticTexts["mesh-phrase"].exists)
+        XCTAssertFalse(app.buttons["mesh-demo-invite"].exists)
+        capture("mesh-code")
+        let bars = VNDetectBarcodesRequest()
+        bars.symbologies = [.qr]
+        let picture = try XCTUnwrap(code.screenshot().image.cgImage)
+        try VNImageRequestHandler(cgImage: picture, options: [:]).perform([bars])
+        let payload = try XCTUnwrap(bars.results?.first?.payloadStringValue)
+        XCTAssertNotNil(payload.range(of: "^btm:[0-9a-f]{32}$", options: .regularExpression))
+        XCTAssertFalse(payload.contains(phrase))
+        try tap("mesh-back-to-phrase", in: app)
+        XCTAssertTrue(app.staticTexts["mesh-phrase"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.staticTexts["mesh-phrase"].label, phrase)
         try tap("mesh-demo-invite", in: app)
         XCTAssertTrue(app.buttons["mesh-allow"].waitForExistence(timeout: 5))
+        XCTAssertFalse(code.exists)
+        XCTAssertFalse(app.buttons["mesh-show-code"].exists)
         XCTAssertFalse(app.buttons["mesh-demo-ask"].exists)
         XCTAssertFalse(app.staticTexts["mesh-phrase"].exists)
         capture("mesh-allow")

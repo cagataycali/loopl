@@ -19,6 +19,16 @@ public enum RuntimeKind: String, Sendable, Codable, CaseIterable, Identifiable {
 /// Defaults are "maxed out": no new-token cap (`maxTokens == nil` → generate
 /// until a stop token or the context is full), context from the catalog.
 public struct GenerationParams: Sendable, Hashable, Codable {
+    // Copy a per-call choice into a generation snapshot. Never mutate an
+    // already loaded model's settings while another caller is queued.
+    @TaskLocal package static var requestTemperature: Float?
+    package var forRequest: Self {
+        guard let value = Self.requestTemperature else { return self }
+        var result = self
+        result.temperature = value
+        return result
+    }
+
     public var temperature: Float = 0.6
     public var topP: Float = 0.95
     public var minP: Float = 0.0

@@ -2,4 +2,5 @@
 - **Privacy & sharing** explains where data goes and lets you clear remembered notes. Every web tool request and app link asks for approval. Hugging Face uploads now have a separate review step, start with pictures and tool results removed, and verify that the selected dataset belongs to you and is private. Training has its own approval.
 - **Support** is available from Settings and loopl.dev. You can skip setup without starting a download.
 - You can check web pictures, maps and links before loading them, including in a saved chat.
+- Guests can scan a QR code in Mesh to check the host’s temporary ID before sending the invitation phrase.
 - The Swift SDK and app build without an account. Source builds that include Share on Mesh use a separate local Bluetooth SDK checkout.

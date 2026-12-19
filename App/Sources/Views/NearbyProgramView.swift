@@ -1,4 +1,5 @@
 #if LOOPL_MESH
+import CoreImage.CIFilterBuiltins
 import SwiftUI
 import Loopl
 import LooplMesh
@@ -39,6 +40,7 @@ private struct NearbyProgramView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var awake = false
     @State private var changedTimer = false
+    @State private var showCode = false
 
     var body: some View {
         NavigationStack {
@@ -69,7 +71,7 @@ private struct NearbyProgramView: View {
                         }
                     }
                 }
-                .id(step)
+                .id(showCode ? 5 : step)
             }
             .background(Color(.systemGroupedBackground))
             .navigationTitle(host.isDemo ? "On-device demo" : "Share on Mesh")
@@ -82,6 +84,7 @@ private struct NearbyProgramView: View {
         }
         .interactiveDismissDisabled(host.isRunning)
         .onDisappear { host.stop(); restoreTimer() }
+        .onChange(of: step) { showCode = false }
         .onChange(of: host.isRunning) { if !host.isRunning { restoreTimer() } }
         .onChange(of: scene) { if scene == .background { host.stop(); restoreTimer() } }
         .onChange(of: awake) {
@@ -150,21 +153,35 @@ private struct NearbyProgramView: View {
             heading("Starting Bluetooth", "Your device will be visible with a temporary name.")
             ProgressView()
         case .inviting:
-            heading(host.isDemo ? "Try an invitation" : "Invite one device", host.isDemo
-                    ? "You’ll play both sides. This demo doesn’t use Bluetooth."
-                    : "On the other device, open Mesh and start a private chat with \(host.name).")
-            VStack(spacing: 9) {
-                Text("Send this phrase in the private chat").font(.subheadline).foregroundStyle(.secondary)
-                Text(host.phrase).font(.system(.largeTitle, design: .rounded, weight: .bold))
-                    .monospacedDigit().textSelection(.enabled).accessibilityIdentifier("mesh-phrase")
-                HStack(spacing: 5) {
-                    Image(systemName: "timer")
-                    Text(host.expires, style: .timer).monospacedDigit().fixedSize()
-                }.font(.callout).foregroundStyle(.secondary)
-            }.multilineTextAlignment(.center).card()
-            identity(host.name, address: host.address, caption: host.isDemo
-                     ? "With two devices, the guest checks this ID in Mesh first."
-                     : "Check this ID in Mesh before sending the phrase.")
+            if showCode, let payload = host.verificationCode {
+                heading("Verify \(host.name)", host.isDemo
+                        ? "This example shows the temporary ID. The demo only works on this device."
+                        : "In your private Mesh chat, tap Verify device and scan this code. It only checks the ID.")
+                MeshVerificationCode(payload: payload)
+                Button("Back to phrase") { showCode = false }
+                    .font(.headline).frame(minHeight: 44).accessibilityIdentifier("mesh-back-to-phrase")
+            } else {
+                heading(host.isDemo ? "Try an invitation" : "Invite one device", host.isDemo
+                        ? "You’ll play both sides. This demo doesn’t use Bluetooth."
+                        : "On the other device, open Mesh and start a private chat with \(host.name).")
+                VStack(spacing: 9) {
+                    Text("Send this phrase in the private chat").font(.subheadline).foregroundStyle(.secondary)
+                    Text(host.phrase).font(.system(.largeTitle, design: .rounded, weight: .bold))
+                        .monospacedDigit().textSelection(.enabled).accessibilityIdentifier("mesh-phrase")
+                    HStack(spacing: 5) {
+                        Image(systemName: "timer")
+                        Text(host.expires, style: .timer).monospacedDigit().fixedSize()
+                    }.font(.callout).foregroundStyle(.secondary)
+                }.multilineTextAlignment(.center).card()
+                identity(host.name, address: host.address, caption: host.isDemo
+                         ? "With two devices, the guest checks this ID in Mesh first."
+                         : "Check this ID in Mesh before sending the phrase.")
+                Button { showCode = true } label: {
+                    Label("Show verification code", systemImage: "qrcode").frame(minHeight: 44)
+                }
+                .font(.body.weight(.medium)).foregroundStyle(.primary)
+                .accessibilityIdentifier("mesh-show-code")
+            }
         case .confirming(let guest):
             heading("Allow this guest?", host.isDemo ? "This is a local test connection." : "They sent your phrase. Compare the full ID on their Mesh device.")
             identity(guest.name, address: guest.address, caption: "Names can be the same. Only allow a device you recognize.")
@@ -300,7 +317,7 @@ private struct NearbyProgramView: View {
                         NotificationCenter.default.post(name: RootView.openModels, object: nil)
                     }
                 }
-            case .inviting where host.isDemo:
+            case .inviting where host.isDemo && !showCode:
                 primary("Send phrase as guest", "mesh-demo-invite") { host.demoStep() }.disabled(!host.demoReady)
             case .confirming(let guest):
                 primary(host.isDemo ? "Allow demo guest" : "Allow this device", "mesh-allow") {
@@ -345,6 +362,34 @@ private struct NearbyProgramView: View {
         var body: some View {
             Text(title).font(.headline).frame(maxWidth: .infinity, minHeight: 34)
                 .foregroundStyle(enabled ? Color.black : Color.primary)
+        }
+    }
+}
+
+private struct MeshVerificationCode: View {
+    let payload: String
+    @State private var image: CGImage?
+
+    var body: some View {
+        Group {
+            if let image {
+                Image(decorative: image, scale: 1)
+                    .interpolation(.none).resizable().scaledToFit()
+                    .padding(22).background(.white, in: RoundedRectangle(cornerRadius: 20))
+                    .accessibilityElement().accessibilityLabel("Temporary Mesh verification code")
+                    .accessibilityIdentifier("mesh-verification-code")
+            } else {
+                Text("Use the digits on the invitation if the code doesn’t appear.")
+                    .font(.callout).foregroundStyle(.secondary)
+            }
+        }
+        .frame(maxWidth: 246)
+        .task(id: payload) {
+            let filter = CIFilter.qrCodeGenerator()
+            filter.message = Data(payload.utf8)
+            guard let output = filter.outputImage else { return }
+            let pixels = output.transformed(by: .init(scaleX: 10, y: 10))
+            image = CIContext(options: [.useSoftwareRenderer: true]).createCGImage(pixels, from: pixels.extent)
         }
     }
 }

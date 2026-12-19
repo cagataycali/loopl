@@ -12,7 +12,7 @@ private actor TestModel: Model {
     nonisolated let kind: RuntimeKind
     let loadedModelId: String?
     var params = GenerationParams()
-    struct Input: Sendable { let messages: [Message]; let toolCount: Int; let prompt: String? }
+    struct Input: Sendable { let messages: [Message]; let toolCount: Int; let prompt: String?; let temperature: Float }
     private(set) var calls: [Input] = []
 
     init(vision: Bool = false) { kind = vision ? .mlx : .gguf; loadedModelId = "demo" }
@@ -25,7 +25,9 @@ private actor TestModel: Model {
     nonisolated func stream(_ messages: [Message], toolSpecs: [ToolSpec], systemPrompt: String?) -> AsyncThrowingStream<StreamEvent, Error> {
         AsyncThrowingStream { continuation in
             let work = Task {
-                await record(Input(messages: messages, toolCount: toolSpecs.count, prompt: systemPrompt))
+                let settings = await params.forRequest
+                await record(Input(messages: messages, toolCount: toolSpecs.count, prompt: systemPrompt,
+                                   temperature: settings.temperature))
                 continuation.yield(.messageStart(role: .assistant))
                 continuation.yield(.contentBlockStart(.reasoning))
                 continuation.yield(.contentBlockDelta(.reasoning("HIDDEN")))
@@ -176,7 +178,9 @@ final class NearbyProgramTests: XCTestCase {
         try net.send("before", id: 1)
         try await Task.sleep(for: .milliseconds(250))
         XCTAssertEqual(net.program.phase, .inviting)
+        XCTAssertEqual(net.program.verificationCode, "btm:" + net.hostID.hex)
         try await net.pair()
+        XCTAssertNil(net.program.verificationCode)
         try net.phone.send(text: "this is not a program request", to: net.hostID)
         try net.send("from someone else", id: 2, sender: net.stranger)
         try net.send("spoofed", id: 3, sender: net.stranger, path: [net.phone.localID.hex])
@@ -331,9 +335,11 @@ extension NearbyProgramTests {
         let host = net.program
         host.startDemo(model: model, spec: spec, gate: net.gate)
         try await net.wait { host.phase == .inviting && host.demoReady }
+        XCTAssertEqual(host.verificationCode, "btm:" + net.hostID.hex)
         host.demoStep()
         try await net.wait { if case .confirming = host.phase { return true }; return false }
         guard case .confirming(let guest) = host.phase else { return XCTFail() }
+        XCTAssertNil(host.verificationCode)
         host.allow(guest)
         try await net.wait { host.demoReady }
         host.demoStep()
@@ -341,8 +347,13 @@ extension NearbyProgramTests {
         XCTAssertEqual(host.demoAnswer, "**Hello from loopl** 🌍")
         let calls = await model.calls
         XCTAssertEqual(calls.first?.messages.first?.text, NearbyProgram.sample)
+        XCTAssertEqual(calls.first?.temperature, 0)
+        let settings = await model.params
+        XCTAssertEqual(settings, GenerationParams())
+        XCTAssertNil(GenerationParams.requestTemperature)
         host.stop()
         XCTAssertFalse(host.isDemo)
+        XCTAssertNil(host.verificationCode)
         XCTAssertEqual(host.demoAnswer, "")
     }
 }
@@ -386,7 +397,7 @@ extension NearbyProgramTests {
         let model = MLXModel()
         let spec = ModelSpec(id: "mesh-vision", name: "Local vision model", repo: "local/checkpoint", runtime: .mlx,
                              family: .hermes, paramsB: 0.8, sizeBytes: 650_000_000, ctxNominal: 32768, ctxUsable8GB: 8192,
-                             minRAMGB: 3, temperature: 0, chatTemplateKwargs: ["enable_thinking": .bool(false)], vision: true)
+                             minRAMGB: 3, chatTemplateKwargs: ["enable_thinking": .bool(false)], vision: true)
         try await model.load(spec, from: URL(fileURLWithPath: path)) { _ in }
         let net = try Network()
         defer { net.close() }

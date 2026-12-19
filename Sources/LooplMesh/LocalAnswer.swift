@@ -36,7 +36,13 @@ struct LocalAnswer: Sendable {
 
         var assembler = StreamAssembler()
         var displayed = "", block = "", finished = false
-        for try await event in model.stream(messages, toolSpecs: [], systemPrompt: Self.prompt) {
+        // On tiny models, sampling can change names and times even in a
+        // one-sentence rewrite. Keep the owner's personal settings intact.
+        let small = spec.paramsB > 0 && spec.paramsB <= 1
+        let stream = GenerationParams.$requestTemperature.withValue(small ? 0 : nil) {
+            model.stream(messages, toolSpecs: [], systemPrompt: Self.prompt)
+        }
+        for try await event in stream {
             try Task.checkCancellation()
             switch event {
             case .messageStart(let role) where role != .assistant: throw ProgramPacket.Failure.failed

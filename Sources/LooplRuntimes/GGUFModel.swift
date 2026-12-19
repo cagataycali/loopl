@@ -136,7 +136,7 @@ public actor GGUFModel: Model {
         guard let model, let ctx, let spec else { throw ModelError("no model loaded") }
         guard !busy else { throw ModelThrottledError("llama.cpp context is busy with another generation") }
         busy = true
-        return Snapshot(model: model, ctx: ctx, spec: spec, params: params, template: chatTemplate)
+        return Snapshot(model: model, ctx: ctx, spec: spec, params: params.forRequest, template: chatTemplate)
     }
     private func end() { busy = false }
 

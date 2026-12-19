@@ -31,17 +31,20 @@ The demo connects two copies of the messaging software in memory. It doesn’t t
 | On your iPhone or iPad with loopl | On your friend’s device with [Mesh](https://cagataycali.github.io/bluetooth-messaging/docs/programs.html) |
 |---|---|
 | Open a downloaded model. Tap **Models → Share on Mesh → Start Bluetooth**. Allow Bluetooth if prompted. | Turn on Bluetooth and open Mesh. Find the temporary name that starts with **loopl** under **Start a chat**. |
-| Show your friend the temporary ID and phrase privately. The invitation lasts three minutes. | Check the host ID, open a **private chat** with that device, and send the phrase exactly as shown. Keep it out of public chats. |
+| Show your friend the temporary ID. Tap **Show verification code** to display a QR code without the phrase. | Open a **private chat** with that device. Select **Verify device** or **Verify** and scan the code, or compare the eight groups of digits. |
+| Tap **Back to phrase** and show it privately. The invitation lasts three minutes. | Send the phrase exactly as shown in the **private chat**. Keep it out of public chats. |
 | Compare the guest ID on your screen with the one on their device. Tap **Allow this device** only if all eight groups match. | On iPhone, your own ID is under **You and the mesh**. After approval, tap **Open program** in the chat or look for the host under **Programs**. |
 | Keep the share screen open. You can see when the model is working and when the other device confirms delivery. | Write a question and choose **Ask**. Check the program ID and sharing details, then choose **Allow and ask**. |
 
-The invitation finds the right guest. The host still has to approve them. Each new session creates a fresh name, ID and phrase. A regular chat message never starts model inference.
+The QR code checks the host’s temporary ID. The invitation finds the right guest. The host still has to approve them. Each new session creates a fresh name, ID and phrase. A regular chat message never starts model inference.
 
 ## What to ask
 
 Try “Write a short message in Spanish asking everyone to meet at the blue tent at six.” Choose **Send note** to supply context for the next question. A new note replaces the previous one. Questions start fresh, so include anything the model should know.
 
 With a compatible vision model, Mesh can send a small camera photo with a question. For example, ask what a sign says. Text models only accept text. This program doesn’t accept live audio. Check important details in generated answers.
+
+On models listed at one billion parameters or less, loopl uses the most likely next token for guest questions. This helps small models keep details like meeting times consistent. Your personal chat settings stay the same.
 
 ## What stays private
 
