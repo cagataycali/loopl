@@ -1,0 +1,71 @@
+import Foundation
+import Loopl
+
+/// This side of the radio can only run one isolated model call. It never gets
+/// the owner's Agent, system prompt, history, attachments, tool registry or account.
+struct LocalAnswer: Sendable {
+    let model: any Model
+    let spec: ModelSpec
+    let gate: ModelGate
+
+    static let prompt = """
+    You are loopl, running offline on a nearby device. The user message comes from a guest on Mesh.
+    Answer directly in the user's language. Keep the answer short. Use simple Markdown where useful.
+    Preserve details from the user's note exactly. Never invent a date, time, place or name.
+    If a fact is missing, ask for it or leave it out.
+    You have no tools, internet access, personal information or previous conversation.
+    """
+
+    func run(_ request: ProgramPacket.Request, note: String?,
+             update: @Sendable (String) async -> Void) async throws -> String {
+        guard !gate.isBusy else { throw ProgramPacket.Failure.busy }
+        try await gate.acquire()
+        defer { gate.release() }
+        try Task.checkCancellation()
+        guard spec.isDownloadable, model.kind == spec.runtime, await model.loadedModelId == spec.id
+        else { throw ProgramPacket.Failure.failed }
+        let images = try request.image(allowed: spec.supportsVision)
+        let question = request.text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let body = question.isEmpty && !images.isEmpty ? "What do you see?" : question
+        guard !body.isEmpty else { throw ProgramPacket.Failure.failed }
+        let text = (note.map { "My note:\n\($0)\n\nMy question:\n" } ?? "") + body
+        let messages = [Message.user(text, images: images)]
+        let estimate = TokenEstimator.estimate(messages: messages, systemPrompt: Self.prompt, toolSpecs: [])
+        guard estimate + 128 < (await model.contextWindow) else { throw ProgramPacket.Failure.tooLong }
+        try Task.checkCancellation()
+
+        var assembler = StreamAssembler()
+        var displayed = "", block = "", finished = false
+        for try await event in model.stream(messages, toolSpecs: [], systemPrompt: Self.prompt) {
+            try Task.checkCancellation()
+            switch event {
+            case .messageStart(let role) where role != .assistant: throw ProgramPacket.Failure.failed
+            case .contentBlockStart(.toolUse), .contentBlockDelta(.toolUse):
+                throw ProgramPacket.Failure.failed
+            case .messageStop: finished = true
+            case .contentBlockStop: block = ""
+            default: break
+            }
+            for part in assembler.feed(event) {
+                switch part {
+                case .text(let delta): block += delta
+                case .textReplace(let replacement): block = replacement
+                default: continue // Exclude reasoning, metrics and raw model events.
+                }
+                let complete = assembler.message.text
+                let visible = complete.isEmpty ? block : complete + "\n" + block
+                guard visible.utf8.count <= ProgramPacket.limit else { throw ProgramPacket.Failure.tooLong }
+                if visible != displayed {
+                    displayed = visible
+                    if request.stream == true { await update(visible) }
+                }
+            }
+        }
+        try Task.checkCancellation()
+        let result = assembler.finish()
+        let answer = result.message.text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard finished, result.stopReason == .endTurn || result.stopReason == .stopSequence,
+              !answer.isEmpty, !result.message.hasToolUse else { throw ProgramPacket.Failure.failed }
+        return answer
+    }
+}

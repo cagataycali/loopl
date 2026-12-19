@@ -26,14 +26,16 @@ final class GGUFModelTests: XCTestCase {
         let p = await model.params; XCTAssertNil(p.maxTokens)
         var assembler = StreamAssembler()
         var chunks = 0
-        for try await ev in model.stream([.user("Reply with exactly: pong")], toolSpecs: [], systemPrompt: "You are terse. /no_think") {
+        // A one-token "pong" has no interval between tokens. Ask for several
+        // words so this test really exercises the decoder's rate measurement.
+        for try await ev in model.stream([.user("Reply with exactly: red, blue, and green")], toolSpecs: [], systemPrompt: "You are terse. /no_think") {
             chunks += 1
             _ = assembler.feed(ev)
         }
         let stop = assembler.finish()
         XCTAssertEqual(stop.stopReason, .endTurn)
         XCTAssertFalse(stop.message.text.isEmpty)
-        XCTAssertGreaterThan(stop.metrics.generatedTokens, 0)
+        XCTAssertGreaterThan(stop.metrics.generatedTokens, 1)
         XCTAssertGreaterThan(stop.metrics.tokensPerSecond, 0)
         print("GGUF macOS: \(stop.metrics.generatedTokens) tok · \(String(format: "%.1f", stop.metrics.tokensPerSecond)) tok/s · ttft \(Int(stop.metrics.ttftMs)) ms · text=\(stop.message.text.prefix(80))")
         await model.unload()

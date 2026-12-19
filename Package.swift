@@ -19,6 +19,8 @@ let package = Package(
         // The SDK core — pure Swift (Foundation only). Agent loop, Model/Tool protocols,
         // tool-call parsers, prompt rendering, catalog, Hugging Face downloader.
         .library(name: "Loopl", targets: ["Loopl"]),
+        // Optional foreground program host. Importing the core alone never starts a radio.
+        .library(name: "LooplMesh", targets: ["LooplMesh"]),
         // Engines: MLXModel (mlx-swift-lm, Metal, real device; MLXVLM for vision checkpoints), AppleFoundationModel (iOS 26), GGUFModel.
         .library(name: "LooplRuntimes", targets: ["LooplRuntimes"]),
         // SwiftUI showcase components: ToolCallCard, TokenMeter, AgentTranscriptView, …
@@ -27,6 +29,7 @@ let package = Package(
         .library(name: "LooplAppleTools", targets: ["LooplAppleTools"]),
     ],
     dependencies: [
+        .package(url: "https://github.com/cagataycali/bluetooth-messaging.git", revision: "826d703c2a8875c4f697b96a244cb089127adb65"),
         // MLXLLM/MLXLMCommon moved out of mlx-swift-examples into mlx-swift-lm (3.x).
         // We link only MLXLLM + MLXLMCommon — never MLXHuggingFace (its macros pull
         // MLXFoundationModels, which needs iOS 27 types under the default trait).
@@ -38,6 +41,12 @@ let package = Package(
     ],
     targets: [
         .target(name: "Loopl", path: "Sources/Loopl", swiftSettings: [.swiftLanguageMode(.v6)]),
+        .target(name: "LooplMesh", dependencies: [
+            "Loopl", .product(name: "BluetoothMessaging", package: "bluetooth-messaging")
+        ]),
+        .testTarget(name: "LooplMeshTests", dependencies: [
+            "Loopl", "LooplMesh", "LooplRuntimes", .product(name: "BluetoothMessaging", package: "bluetooth-messaging")
+        ]),
         .target(
             name: "LooplRuntimes",
             dependencies: [
