@@ -1,5 +1,21 @@
 import XCTest
 
+extension XCUIElement {
+    /// SwiftUI recycles offscreen Form rows. A fast flick can jump from
+    /// before Storage to past it on a short screen. Use overlapping pages
+    /// and pause at the end of each drag so there is no momentum.
+    func revealSettingsStorage(in app: XCUIApplication) -> XCUIElement {
+        let row = app.buttons["settings-storage"].firstMatch
+        for _ in 0..<12 {
+            if row.exists && row.isHittable { return row }
+            let start = coordinate(withNormalizedOffset: CGVector(dx: 0.48, dy: 0.75))
+            let end = coordinate(withNormalizedOffset: CGVector(dx: 0.48, dy: 0.31))
+            start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.15)
+        }
+        return row
+    }
+}
+
 /// Settings › Storage with a simulated USB-C drive (`--storage-fixture <folder>`:
 /// a folder outside the sandbox stands in for the SanDisk; a second, vanished
 /// folder stands in for a drive that is not plugged in).
@@ -10,11 +26,15 @@ import XCTest
 /// relabels the row. Screenshots are also written to `TEST_RUNNER_SHOTS_DIR`
 /// when set (how the audit's hosted shots were produced).
 final class StorageUITests: XCTestCase {
-    private let drive = "/tmp/loopl-sim-drive"
+    private let drive = "/tmp/loopl-sim-drive-\(UUID().uuidString)"
 
     override func setUp() {
         continueAfterFailure = false
+    }
+
+    override func tearDown() {
         try? FileManager.default.removeItem(atPath: drive)
+        super.tearDown()
     }
 
     private func launch(tab: String) -> XCUIApplication {
@@ -36,9 +56,8 @@ final class StorageUITests: XCTestCase {
     private func openStorage(_ app: XCUIApplication) {
         let list = app.collectionViews["pane-settings"]
         XCTAssertTrue(list.waitForExistence(timeout: 15))
-        let row = app.buttons["settings-storage"].firstMatch
-        for _ in 0..<8 where !row.isHittable { list.swipeUp(velocity: .fast) }
-        XCTAssertTrue(row.waitForExistence(timeout: 5), "Settings has a Storage row")
+        let row = list.revealSettingsStorage(in: app)
+        XCTAssertTrue(row.exists && row.isHittable, "Settings has a tappable Storage row")
         row.tap()
         XCTAssertTrue(app.collectionViews["pane-storage"].waitForExistence(timeout: 10))
     }

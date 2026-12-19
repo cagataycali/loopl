@@ -124,9 +124,8 @@ final class InsetsUITests: XCTestCase {
         // guard had been measuring a row that is not there any more — and UI tests do not run in CI, so it stayed
         // red on main unnoticed until an audit ran the suite. Walk into Storage first, then measure as before.
         let settings = pane(app, "pane-settings", sidebar: "Settings")
-        let storage = app.buttons["settings-storage"].firstMatch
-        for _ in 0..<8 where !storage.isHittable { settings.swipeUp(velocity: .fast) }
-        XCTAssertTrue(storage.waitForExistence(timeout: 5), "Settings has a Storage row")
+        let storage = settings.revealSettingsStorage(in: app)
+        XCTAssertTrue(storage.exists && storage.isHittable, "Settings has a tappable Storage row")
         storage.tap()
         let list = app.collectionViews["pane-storage"]
         XCTAssertTrue(list.waitForExistence(timeout: 10), "the Storage screen opened")
