@@ -1,6 +1,6 @@
 #if LOOPL_MESH
 import XCTest
-import Vision
+import CoreImage
 
 @MainActor
 final class NearbyProgramUITests: XCTestCase {
@@ -85,18 +85,25 @@ final class NearbyProgramUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["mesh-phrase"].waitForExistence(timeout: 5))
         capture("mesh-invite")
         let phrase = app.staticTexts["mesh-phrase"].label
+        let address = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Mesh ID ")).firstMatch
+        XCTAssertTrue(address.waitForExistence(timeout: 5))
+        let displayed = address.label.dropFirst("Mesh ID ".count).filter(\.isHexDigit).lowercased()
+        XCTAssertEqual(displayed.count, 32)
         try tap("mesh-show-code", in: app)
         let code = app.descendants(matching: .any).matching(identifier: "mesh-verification-code").firstMatch
         XCTAssertTrue(code.waitForExistence(timeout: 10))
         XCTAssertFalse(app.staticTexts["mesh-phrase"].exists)
         XCTAssertFalse(app.buttons["mesh-demo-invite"].exists)
         capture("mesh-code")
-        let bars = VNDetectBarcodesRequest()
-        bars.symbologies = [.qr]
+        // Decode the rendered pixels with a software context. Some simulators
+        // cannot initialize Vision's hardware inference context.
         let picture = try XCTUnwrap(code.screenshot().image.cgImage)
-        try VNImageRequestHandler(cgImage: picture, options: [:]).perform([bars])
-        let payload = try XCTUnwrap(bars.results?.first?.payloadStringValue)
-        XCTAssertNotNil(payload.range(of: "^btm:[0-9a-f]{32}$", options: .regularExpression))
+        let scanner = try XCTUnwrap(CIDetector(ofType: CIDetectorTypeQRCode,
+                                              context: CIContext(options: [.useSoftwareRenderer: true]),
+                                              options: [CIDetectorAccuracy: CIDetectorAccuracyHigh]))
+        let codes = scanner.features(in: CIImage(cgImage: picture))
+        let payload = try XCTUnwrap((codes.first as? CIQRCodeFeature)?.messageString)
+        XCTAssertEqual(payload, "btm:" + displayed)
         XCTAssertFalse(payload.contains(phrase))
         try tap("mesh-back-to-phrase", in: app)
         XCTAssertTrue(app.staticTexts["mesh-phrase"].waitForExistence(timeout: 5))
