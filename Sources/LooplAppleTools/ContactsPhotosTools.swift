@@ -228,7 +228,7 @@ public struct PhotosRecentTool: AppleTool {
         "count": ToolSchema.number("How many, newest first (default 1, max 4)"),
         "date": ToolSchema.string("Only photos from this day, yyyy-MM-dd (optional)"),
     ])
-    public static let onDeviceCopy = "Shows recent photos to the local model. Works with Selected Photos access. Photos can download originals from iCloud unless Offline mode is on."
+    public static let onDeviceCopy = "Shows the model recent photos you allow. Photos can download originals from iCloud unless Offline mode is on."
     public static var defaultOn: Bool { false }
     public static let maxCount = 4
 
