@@ -145,10 +145,11 @@ private final class Network {
     }
 
     func send(_ question: String, id: Int, type: String = "ask", sender: Messenger? = nil, jpeg: String? = nil,
-              stream: Bool = true, path: [String]? = nil, mime: String = ProgramPacket.mime) throws {
+              stream: Bool = true, live: String? = "text-v1", path: [String]? = nil, mime: String = ProgramPacket.mime) throws {
         let device = sender ?? phone
         var obj: [String: Any] = ["v": 1, "id": String(format: "%016llx", id), "type": type, "text": question,
-                                  "path": path ?? [device.localID.hex], "stream": stream, "live": "text-v1"]
+                                  "path": path ?? [device.localID.hex], "stream": stream]
+        if let live { obj["live"] = live }
         if let jpeg { obj["jpeg"] = jpeg }
         try device.send(JSONSerialization.data(withJSONObject: obj), mime: mime, to: hostID)
     }
@@ -223,15 +224,35 @@ final class NearbyProgramTests: XCTestCase {
         try await net.wait { net.program.activity == .noteReceived }
         try net.send("How is the weather?", id: 2, stream: false)
         try await net.wait { net.program.delivered == 1 }
-        try net.send("Hello again", id: 3, stream: false)
+        // Keep the model busy longer than the first reliable update interval.
+        try net.send("slow", id: 3, stream: false)
         try await net.wait { net.program.delivered == 2 }
         let calls = await model.calls
         XCTAssertEqual(calls.first?.messages.first?.text, "My note:\nToday is sunny\n\nMy question:\nHow is the weather?")
-        XCTAssertEqual(calls.last?.messages, [.user("Hello again")])
+        XCTAssertEqual(calls.last?.messages, [.user("slow")])
         XCTAssertTrue(calls.allSatisfy { $0.guest == .standard && $0.temperature == GenerationParams().temperature })
         XCTAssertNil(GenerationParams.guest)
         XCTAssertEqual(net.replies.map(\.type), ["answer", "answer"])
         XCTAssertTrue(net.frames.isEmpty)
+    }
+
+    func testClientWithoutLiveTextGetsReliableProgressOnly() async throws {
+        let net = try Network(), model = TestModel()
+        defer { net.close() }
+        try await net.connect(model)
+        try await net.pair()
+        try net.send("slow", id: 7, live: nil)
+        try await net.wait { net.program.delivered == 1 && net.replies.last?.type == "answer" }
+        XCTAssertTrue(net.frames.isEmpty)
+        let progress = net.replies.dropLast()
+        XCTAssertFalse(progress.isEmpty)
+        let answer = try XCTUnwrap(net.replies.last?.text)
+        XCTAssertEqual(answer, "**Hello from loopl** 🌍")
+        for (index, snapshot) in progress.enumerated() {
+            XCTAssertEqual(snapshot.type, "progress")
+            XCTAssertEqual(snapshot.seq, index + 1)
+            XCTAssertTrue(answer.hasPrefix(snapshot.text))
+        }
     }
 
     func testUTF8Window() throws {
