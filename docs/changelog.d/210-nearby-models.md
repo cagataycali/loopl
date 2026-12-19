@@ -7,3 +7,5 @@
 - The Swift SDK and app build without an account. Source builds that include Share on Mesh use a separate local Bluetooth SDK checkout.
 - Launch no longer waits on Location Services. An offline location request stays local if you change settings while waiting for a fix. SDK clients can opt into an approved place lookup with `LocationTool(allowPlaceLookup: true)`.
 - Tool validation logs omit call arguments. Private model names and paths stay out of download logs. Nearby guests never appear in an MLX generation trace.
+- **After build 44**, the model picker explains which models you can share. Share on Mesh shows the progress of a model that is already downloading, opening or being repaired.
+- On supported devices you can scan the guest's Mesh profile to check all eight groups of their ID. A mismatch removes the approval button. A match still requires your permission. NearbyProgramTests covers an expired invitation and a one-digit mismatch.

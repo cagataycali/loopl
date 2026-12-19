@@ -27,6 +27,8 @@ You can choose to share information through specific features. You can decline a
 
 [Share on Mesh](app/mesh.md) is off until you choose **Start Bluetooth**. Devices in range and relays can see a temporary name and ID and, after approval, a program listing with capabilities. The host sees the connecting device’s name and ID. Compare the full ID and approve only a device you know. You can decline the invitation.
 
+On versions with **Scan guest code**, you can use the camera to check the guest’s ID. The scan is optional. loopl compares the code on your device, without saving the camera image or sending it to a model or service. A match does not grant access. You still decide whether to approve the guest.
+
 The approved guest sends questions, optional notes and, for compatible models, small photos. The host processes them locally and returns generated answers. Mesh encrypts this content between the endpoints. Relays carry traffic and may observe routing information. Guests do not get access to the host’s conversations, tools, saved notes or accounts. Guest requests are kept out of loopl History. A note is replaced by a new note or used with the next question. Stopping the session clears session state. A guest may keep received answers on their own device.
 
 Training can affect what a model says. Even though the guest can’t open your chats, a model trained on personal conversations may repeat details from them. Choose a public model if your training data is private.
