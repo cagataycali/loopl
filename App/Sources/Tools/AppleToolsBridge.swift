@@ -77,7 +77,12 @@ struct AppApprovalPolicy: HookProvider {
                 }
                 event.approval = ApprovalRequest(toolName: "open_app", title: "Open \(recipient)", method: "OPEN",
                                                  url: request.url.absoluteString, detail: detail, risk: .medium, input: input)
-            } else if event.selectedTool is LocationTool, !NetworkPolicy.isOffline {
+            } else if event.selectedTool is LocationTool {
+                // Going online while waiting for a fix can't authorize an
+                // unreviewed lookup. Only this pending call can receive it.
+                let online = !NetworkPolicy.isOffline
+                event.selectedTool = LocationTool(allowPlaceLookup: online)
+                guard online else { return }
                 event.approval = ApprovalRequest(toolName: "location", title: "Look up your city with Apple",
                                                  detail: "Allow Apple’s geocoding service to use your approximate coordinates to find a place name? The local model also receives the location allowed in Settings.",
                                                  risk: .medium)

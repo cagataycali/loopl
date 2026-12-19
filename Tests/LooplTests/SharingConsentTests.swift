@@ -105,6 +105,23 @@ import LooplAppleTools
         XCTAssertFalse(t.requests.contains { $0.url?.path.contains("/commit/") == true })
     }
 
+    func testOfflineLocationStaysLocalIfConnectivityChangesWhileWaitingForAFix() async throws {
+        let previous = NetworkPolicy.isOffline
+        defer { NetworkPolicy.setOffline(previous) }
+        let hooks = HookRegistry()
+        hooks.addHook(AppApprovalPolicy())
+        let use = ToolUse(toolUseId: "fix", name: "location", input: [:])
+        NetworkPolicy.setOffline(true)
+        let offline = try await hooks.invoke(BeforeToolCallEvent(toolUse: use, selectedTool: LocationTool()))
+        NetworkPolicy.setOffline(false)
+        XCTAssertNil(offline.approval)
+        XCTAssertFalse(try XCTUnwrap(offline.selectedTool as? LocationTool).allowPlaceLookup)
+        let online = try await hooks.invoke(BeforeToolCallEvent(toolUse: use, selectedTool: LocationTool()))
+        XCTAssertTrue(try XCTUnwrap(online.approval).title.contains("Apple"))
+        XCTAssertTrue(try XCTUnwrap(online.selectedTool as? LocationTool).allowPlaceLookup)
+        XCTAssertFalse(LocationTool().allowPlaceLookup)
+    }
+
     func testEveryWebRequestAndAppLinkNeedsExplicitConsent() async throws {
         let hooks = HookRegistry()
         hooks.addHook(AppApprovalPolicy())

@@ -4,3 +4,5 @@
 - You can check web pictures, maps and links before loading them, including in a saved chat.
 - Guests can scan a QR code in Mesh to check the host’s temporary ID before sending the invitation phrase.
 - The Swift SDK and app build without an account. Source builds that include Share on Mesh use a separate local Bluetooth SDK checkout.
+- Launch no longer waits on Location Services. An offline location request stays local if you change settings while waiting for a fix. SDK clients can opt into an approved place lookup with `LocationTool(allowPlaceLookup: true)`.
+- Tool validation logs omit call arguments. Private model names and paths stay out of download logs. Nearby guests never appear in an MLX generation trace.

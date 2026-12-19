@@ -46,12 +46,12 @@ public enum LocationStore {
     private static let lock = NSLock()
     public static func use(_ source: (any LocationSource)?) { lock.lock(); override = source; lock.unlock() }
     public static var isFixture: Bool { lock.lock(); defer { lock.unlock() }; return override != nil }
-    @MainActor static var current: any LocationSource {
-        if let source = lock.withLock({ override }) { return source }
+    @MainActor static func current(precise: Bool, allowPlaceLookup: Bool) async throws -> Place {
+        if let source = lock.withLock({ override }) { return try await source.current(precise: precise) }
         #if canImport(CoreLocation)
-        return CoreLocationSource.shared
+        return try await CoreLocationSource.shared.current(precise: precise, allowPlaceLookup: allowPlaceLookup)
         #else
-        return FixtureLocationSource()
+        throw ToolError("Needs Location Services")
         #endif
     }
 
@@ -70,7 +70,7 @@ public enum LocationStore {
 /// Now: the manager lives on the main thread (created, asked and read there), every wait has a deadline
 /// (`authTimeout` 60 s for the dialog, `fixTimeout` 10 s for a fix), the waits observe task cancellation, and the
 /// errors say what to do.
-final class CoreLocationSource: NSObject, LocationSource, CLLocationManagerDelegate, @unchecked Sendable {
+final class CoreLocationSource: NSObject, CLLocationManagerDelegate, @unchecked Sendable {
     @MainActor static let shared = CoreLocationSource(manager: CLLocationManager())
     static let authTimeout: TimeInterval = 60
     static let fixTimeout: TimeInterval = 10
@@ -84,7 +84,7 @@ final class CoreLocationSource: NSObject, LocationSource, CLLocationManagerDeleg
         manager.delegate = self
     }
 
-    func current(precise: Bool) async throws -> Place {
+    func current(precise: Bool, allowPlaceLookup: Bool) async throws -> Place {
         let status = try await ensureAuthorised()
         switch status {
         case .authorizedWhenInUse, .authorizedAlways: break
@@ -97,7 +97,8 @@ final class CoreLocationSource: NSObject, LocationSource, CLLocationManagerDeleg
                           altitude: loc.verticalAccuracy >= 0 ? loc.altitude : nil)
         let area = CLLocation(latitude: (loc.coordinate.latitude * 100).rounded() / 100,
                               longitude: (loc.coordinate.longitude * 100).rounded() / 100)
-        if !NetworkPolicy.isOffline, let pm = try? await CLGeocoder().reverseGeocodeLocation(area).first {
+        try Task.checkCancellation()
+        if allowPlaceLookup, !NetworkPolicy.isOffline, let pm = try? await CLGeocoder().reverseGeocodeLocation(area).first {
             place.name = [pm.locality ?? pm.subLocality ?? pm.name, pm.administrativeArea, pm.country].compactMap { $0 }.joined(separator: ", ")
             place.timeZone = pm.timeZone?.identifier
         }
@@ -169,7 +170,10 @@ final class CoreLocationSource: NSObject, LocationSource, CLLocationManagerDeleg
 #endif
 
 public struct LocationTool: AppleTool {
-    public init() {}
+    /// A host may enable a city lookup for one approved call. Coordinates
+    /// alone work offline and do not require an online lookup.
+    public let allowPlaceLookup: Bool
+    public init(allowPlaceLookup: Bool = false) { self.allowPlaceLookup = allowPlaceLookup }
     public let name = "location"
     public let description = "Where the user is right now: place name (city, region, country), coordinates and time zone. Call it whenever the user asks where they are, what is nearby, the local weather or the local time. purpose=weather also returns the exact http URL to call next for the current weather."
     public let parameters: JSONValue = ToolSchema.object([
@@ -237,7 +241,7 @@ public struct LocationTool: AppleTool {
     public func callOutput(_ args: [String: JSONValue]) async throws -> ToolOutput {
         let precise = Self.precise
         let a = Self.availability(); guard a.available else { throw ToolError("location is not available here: \(a.reason)") }
-        let p = try await LocationStore.current.current(precise: precise)
+        let p = try await LocationStore.current(precise: precise, allowPlaceLookup: allowPlaceLookup && !NetworkPolicy.isOffline)
         return ToolOutput(text: Self.render(p, precise: precise, purpose: Self.parse(args)), control: Self.control(p, precise: precise))
     }
     public func call(_ args: [String: JSONValue], images: [ImageBlock]) async throws -> ToolOutput { try await callOutput(args) }
