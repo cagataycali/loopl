@@ -1,6 +1,6 @@
 ---
 title: "Tools"
-description: "What the agent in the app can do: the iPhone's own abilities among them. Writes ask first; open_app has an allowlist; the rarer tools wait in Settings, off by default."
+description: "Choose which tools your local model can use. Check the destination and data before approving each request."
 hide:
   - navigation
 ---
@@ -19,7 +19,7 @@ Fewer tools make a better agent — every tool is one more thing a small model c
 |---|---|
 | `current_time` · `calculator` | any time zone; exact arithmetic |
 | `remember` · `recall` | notes the agent keeps between chats, on the device |
-| `http` | any HTTPS request — writes ask first; refused in offline mode |
+| `http` | Every web request needs your approval. Offline mode blocks these requests. |
 | `device_info` | battery, storage, model, OS |
 | `manage_messages` | the model tidies its **own** context in a long chat — `compact` drops old tool calls and results but keeps every message's text, `drop`/`clear` remove old turns, `stats`/`list` show the size. The chat on screen never changes; the transcript gets one quiet line, *"2 turns compacted by the agent · your history is unchanged"*. No approval card — it edits only what the model sees |
 | `system_prompt` | the model reads or changes its **own** system prompt when you ask for a standing rule — *"from now on always answer in Turkish"* → `append`; *"what are your instructions?"* → `get`; `set` replaces, `reset` restores the default. Every change stops at an approval card that shows **old → new**; after you approve, it applies from the model's very next step and to every new conversation. Settings › System prompt then reads *changed by the agent · 8:25 PM* with one-tap **Revert** (the last five prompts are kept) |
@@ -34,6 +34,7 @@ Fewer tools make a better agent — every tool is one more thing a small model c
 | `open_app` | another app via deep link, with context in the query string |
 | `music` | play, pause, next, previous, volume and *what's playing* for the system music player (Apple Music or whatever holds it) — one tool, no approval card; the volume goes through iOS's own slider, so the system volume HUD appears |
 | `clipboard_read` · `clipboard_write` | what you copied — text, a link, or a picture the model can `describe_image` — and, after asking, text copied back. Two tools, not one with an `action`: measured on a 0.8B, "what did I copy?" turned into a write 4 times in 6 with the single tool |
+| `location` | Rounded coordinates by default. You decide whether to allow exact location for the local model. An online place lookup asks before sending rounded coordinates to Apple. |
 
 ## Off by default
 
@@ -43,7 +44,6 @@ Tools you need now and then stay **off** until you switch them on in **Settings 
 |---|---|
 | `calendar_events` · `calendar_create` | what is on your calendar for the coming days; adding an event asks first (EventKit) |
 | `reminders_due` · `reminders_create` | open reminders due today or soon; adding one asks first |
-| `location` | your city and coordinates rounded to about 1 km, plus the time zone — **Exact position** is a switch in Settings, never something the model can ask for (measured: a 0.8B asked for it every single time); `purpose: weather` hands the model the forecast URL for `http` |
 | `contacts_search` | a name → phone numbers and emails, read-only; the model chains it into `open_app` with `tel:` / `sms:` / `mailto:` |
 | `photos_recent` | your newest photos, or one day's, handed to the model as pictures — *Selected Photos* access is enough, so you decide which pictures loopl may ever see |
 
@@ -57,9 +57,9 @@ Measured, not assumed: the ManageToolsMeasurement test runs the real loopl 0.8B 
 
 ## Asking first
 
-A call that writes — `http` with POST/PUT/DELETE, `open_app`, `clipboard_write` — stops at an **approval card**: the exact request, **Approve**, **Deny**, or **Edit** the arguments. Deny, and the model is told it was denied and carries on without it. **Settings › Network › Ask before** chooses: every request, writes only (the default), or never. An unanswered card is denied after two minutes.
+Check the site or app and what the tool wants to send. Each web request, including a page read, and each app link requires a fresh decision. You can deny it and keep chatting. A redirected web tool request stops so you can review the new destination separately. An unanswered approval expires after two minutes.
 
-`open_app` asks every time unless you put the app's scheme on its allowlist (**Settings › Tools › open_app › Open without asking**). `shortcuts://` is the useful one: the agent can run a Shortcut with text as input.
+Clipboard writes, calendar additions and changes to the system prompt also ask first. For details about what stays local, see [Privacy](../privacy.md).
 
 ## Controls on a result
 

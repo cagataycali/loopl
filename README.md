@@ -24,7 +24,7 @@ offline, no account, no cloud.
 
 ## Why
 
-- **On the device.** MLX, llama.cpp or Apple Foundation Models run the model. Prompts, tools and answers stay on the phone.
+- **On the device.** MLX, llama.cpp or Apple Foundation Models run the model. Ordinary chat is local. The app asks before sending a web request, opening another app or uploading selected conversations.
 - **The phone is the toolbox.** Image and voice generation, transcription, translation, vision, torch, haptics, deep links — one line hands them to the model.
 - **A small, honest loop.** Model → tools → model, until the model answers. Errors go back to the model; approvals pause the loop. Swift 6, Foundation only at the core.
 
@@ -54,6 +54,7 @@ for try await event in agent.stream("Torch on, and how do I say 'where is the ex
 | `LooplRuntimes` | MLX (Metal, vision), llama.cpp (GGUF), Apple Foundation Models |
 | `LooplAppleTools` | `generate_image`, `generate_voice`, `transcribe`, `translate`, `describe_image`, `flashlight`, `vibrate`, `open_app` |
 | `LooplUI` | SwiftUI transcript, tool rows, approval card |
+| `LooplMesh` | One approved Bluetooth guest can ask a downloaded model questions |
 
 [Get started](https://loopl.dev/start/) · [Write a tool](https://loopl.dev/sdk/tools/) · [API reference](https://loopl.dev/api/)
 
@@ -88,7 +89,8 @@ The SDK, shipped as a free iOS app. Everything below runs on the phone.
 </table>
 
 - **Models** — MLX and GGUF from Hugging Face; add a token to list and download your private repos.
-- **Share** — select conversations, push them to a private Hugging Face dataset.
+- **[Share on Mesh](https://loopl.dev/app/mesh/)** — let your iPhone or iPad run a downloaded model for a nearby guest. Try both sides on one device without Bluetooth.
+- **Share to Hugging Face** — review the selected conversations and approve an upload to a private dataset in your account.
 - **Train your own** — launch a Hugging Face job from the phone, see the cost first, get the model back in Models.
 - **External drive** — keep models on a USB-C drive when the phone is full.
 - **Voice and vision** — record with the mic and the model calls `transcribe`; attach a photo for vision models.

@@ -16,6 +16,8 @@ One tab, read top to bottom in the order a first-time user needs it: **On this i
 
 ## On this iPhone
 
+Open a downloaded model, then choose [Share on Mesh](mesh.md) to let one guest ask it questions over Bluetooth. Apple Intelligence is available for personal chats only. Pull to refresh the catalog and check downloaded models for updates on Hugging Face.
+
 The first section is what is on the phone: downloaded models (Apple Intelligence too, when the device has it), the model in use marked with the bolt, a download in flight with its ring and progress, a model on a [drive](storage.md) with its drive's name under it. Swipe left to delete. One glyph per row says its state — in use, on this device, downloading, tap to download. Nothing downloaded yet is a calm shelf, not an error: one line says where models come from.
 
 ## Browse Hugging Face · Train your own
@@ -27,6 +29,8 @@ Two rows, where you reach for them: search any public repo (yours too, private i
 The fourth section of the tab is the [loopl collection on Hugging Face](https://huggingface.co/collections/cagataydev/loopl-on-device-agents-swift-6ac51395b13a9c41d4932eaf), in the curator's order: the MLX 4‑bit builds (with the **vision** badge read from their files), the GGUF builds under one disclosure, each with the collection's note as its subtitle — quiz score against the base model, tool-call results. Tap a row for the same sheet Browse uses, download once, chat. The list refreshes from the Hub once per launch and on pull; offline it shows the last copy (the footer says when it was updated), and a fresh install offline still lists the models from a snapshot shipped with the app. Datasets, bf16 merges and LoRA adapters in the collection are not runnable on the phone and are not shown.
 
 ## First launch
+
+Skipping setup leaves downloads up to you. From Chat, tap **Pick a model** whenever you’re ready.
 
 The mark draws itself, then three short pages show what you are about to get — an answer with the network off, an approval card you tap yourself, a photo and a recording turning into tool calls. They are the app's real components, not pictures; swipe or tap *Continue*, or *Skip* at any point.
 
@@ -40,6 +44,8 @@ The last block is **Storage** — how much space there is, not only what loopl u
 
 ## Browsing, in detail
 
+Search terms go to Hugging Face when you tap **Search**. Leave out personal information.
+
 A Browse result becomes a model when loopl can run it: MLX safetensors or a `.gguf`. The sheet shows the files it will fetch, the size, the context it will use on this phone, and a **vision** badge when the repo really carries a vision tower. A repo you added but have not downloaded yet waits under the Browse row.
 
 ## Your private models — Mine
@@ -48,7 +54,7 @@ The last section. Paste a Hugging Face token in **Settings › Hugging Face** (r
 
 ## loopl v1
 
-`loopl-0.8b`, `loopl-2b` and `loopl-4b` — Qwen3.5 post-trained on loopl's own tools and docs — are in the catalog as MLX 4‑bit (with vision) and GGUF (text). They are **gated**: the row asks you to sign in, and downloads with your token once you have access. Their identity is in the weights — the app sends only your own system prompt, to every model.
+The featured loopl MLX models are public. Some other builds require a Hugging Face account and access to the repository. The app asks you to sign in for those downloads.
 
 ## Vision, honestly
 

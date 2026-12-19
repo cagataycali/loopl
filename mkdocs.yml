@@ -12,7 +12,7 @@ exclude_docs: |
   check_symbols.sh
   allowed_symbols.txt
   overrides/
-copyright: "© 2026 Çağatay Çalı · loopl is open source · No data collected"
+copyright: "© 2026 Çağatay Çalı · loopl is open source · Local chat"
 
 theme:
   name: material
@@ -163,11 +163,13 @@ nav:
   - Models: models.md
   - App:
       - Overview: app/index.md
+      - Share on Mesh: app/mesh.md
       - Models: app/models.md
       - Tools: app/tools.md
       - Share to Hugging Face: app/share-to-hugging-face.md
       - Storage: app/storage.md
       - Train your own: app/train.md
+  - Support: support.md
   - Privacy: privacy.md
   - FAQ: faq.md
   - Changelog: changelog.md

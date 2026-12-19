@@ -10,8 +10,14 @@ hide:
 ??? question "Where do I get the app?"
     [TestFlight](https://testflight.apple.com/join/uUNjfzW9) — public beta, iOS 18+, no account. The App Store listing follows the 1.0 review. Or build `App/` from the [source](https://github.com/cagataycali/loopl).
 
+??? question "Can my friend use the model on my iPhone?"
+    Yes. Open **Models → Share on Mesh** and follow the [Bluetooth invitation guide](app/mesh.md). You can try it on one device first.
+
+??? question "How do I get help?"
+    Email [cagatay.developer@gmail.com](mailto:cagatay.developer@gmail.com) or visit [Support](support.md).
+
 ??? question "Is it really free?"
-    Yes. No account, no purchase, no analytics. The models are public weights; the compute is your phone's. The SDK is open source.
+    Local chat, Bluetooth hosting and the open-source SDK are free. Optional training on Hugging Face Jobs uses paid compute on your own account.
 
 ??? question "Which iPhone do I need?"
     iOS 18+. 8 GB phones (15 Pro, 16, 16 Pro) run up to 4B parameters at 4-bit with 8k context — Qwen3-1.7B is the sweet spot. 12 GB fits 7–8B. Apple's model needs iOS 26 on an eligible device.
@@ -29,7 +35,7 @@ hide:
     The catalog sets `enable_thinking: false`; remove it from `chatTemplateKwargs` if you want the reasoning.
 
 ??? question "Do I need a Hugging Face token?"
-    Not for public models — downloads are anonymous by default. Paste one under **Settings › Hugging Face** (verified, kept in this device's Keychain, sent only to `huggingface.co`) and your private repos download too; **Models › Mine** lists them.
+    Public models download without signing in. You can verify a token in **Settings → Hugging Face** for private repositories. Uploads and paid training each require additional approval. See [Privacy](privacy.md).
 
 ??? question "Can I use the SwiftUI pieces alone?"
     Yes — `LooplUI` is its own product: transcript, tool rows, approval card, model picker.

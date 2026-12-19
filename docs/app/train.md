@@ -32,8 +32,8 @@ Your conversations → your private dataset → one GPU job → a model that is 
    fixed 1–4 epochs sit under **More options**, collapsed; *Auto* names what it picked (`Auto · A10G 24 GB`).
 3. **Estimate** — one sentence: *≈ $0.30 · about 9 minutes · stops by itself if it runs past 18 minutes.* Steps × measured seconds-per-step on that GPU, plus
    install, scoring and the two conversions; honest, not a quote, it leans long. The stop is automatic — **twice the estimate, never under 15 minutes** — and is
-   passed to Hugging Face as the job's timeout, so a runaway job can cost at most twice what the sentence says. Nothing to set.
-4. **Confirm** — the same approval card the agent shows for an `http` call: `POST huggingface.co/api/jobs/<you>`, the flavor, the same estimate sentence, the script arguments. Deny and nothing is sent.
+   passed to Hugging Face as the job timeout. The actual cost depends on the resources used and Hugging Face pricing.
+4. **Confirm** — review the selected private dataset, destination, script arguments, compute and estimate. Hugging Face Jobs uses the dataset, including any pictures and tool data, and receives your token as a job secret. Tap **Approve** only if you agree to the processing and charges. Cancel to leave the job unstarted. [Privacy](../privacy.md)
 5. **Job** — the app commits `train/loopl_sft.py` into your dataset repo and launches it with `uv run`. The script trains, merges, scores on held-out conversations, pushes `<you>/<name>` (weights), `-4bit` (MLX, for the phone) and `-GGUF` — all private.
 6. **Result** — eval loss before → after, how often the tuned model picked the right tool, and *Add to Models*. The repos also appear under Models › Mine.
 

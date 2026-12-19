@@ -1,0 +1,3 @@
+- **Share on Mesh** lets a nearby friend ask a downloaded model questions over Bluetooth. Compare the IDs, approve one guest and keep loopl open. Text and supported photos stay separate from your personal chat and tools. The single-device demo runs your model without starting Bluetooth.
+- **Privacy & sharing** explains where data goes and lets you clear remembered notes. Every web tool request and app link asks for approval. Hugging Face uploads now have a separate review step, start with pictures and tool results removed, and verify that the selected dataset belongs to you and is private. Training has its own approval.
+- **Support** is available from Settings and loopl.dev. You can skip setup without starting a download.

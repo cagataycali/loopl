@@ -1,47 +1,32 @@
 ---
 title: Share to Hugging Face
-description: Turn finished conversations into a private training set in your own Hugging Face account — reviewed, redacted and pushed from the phone.
+description: Review selected conversations and approve a one-time upload to a private dataset in your own Hugging Face account.
 ---
 
 # Share to Hugging Face
 
-Your conversations are training data you already own. History › **Select** lets you pick the ones worth keeping and push them to a **private dataset in your Hugging Face account**, in the same schema loopl's own models are trained on — so a later [training job](https://huggingface.co/docs/huggingface_hub/guides/jobs) can turn them into *your* model.
+You can turn finished conversations into a dataset for a later [training job](train.md). This is optional. Ordinary chat and [Bluetooth hosting](mesh.md) work without a Hugging Face account.
 
-Nothing leaves the device until you tap **Push**.
+## Review an upload
 
-## Steps
+1. In **History**, choose **Select**, pick the conversations you want and tap **Share to Hugging Face**. You can also press and hold a single conversation.
+2. Check which conversations have a finished answer. **Preview** shows part of the first record. Review the original chats too.
+3. Pictures and tool results are removed by default. Detected URLs are replaced. Tool names and arguments, transcripts, other text and video details can still contain personal information.
+4. Tap **Continue**. If needed, verify a Hugging Face token with write access. This checks your account and lists private datasets. It sends no conversation content.
+5. Choose a private dataset in your account or enter a new name. **Review upload** shows the recipient, repository and what you chose to include. Tap **Review all selected data** to inspect each record and any pictures before you decide.
+6. **Allow upload** authorizes this upload to Hugging Face, Inc. **Go back** returns to the dataset choice. **Cancel** closes the sheet without sending your chats.
 
-1. **History → Select** (or hold a conversation → *Share to Hugging Face*). Pick any number; *Select all* is one tap.
-2. **Review.** Each conversation shows its turns, tool calls and pictures, or the reason it would be skipped (a thread with no finished answer is not learnable). Fold open **Preview** to see the exact first JSON line.
-3. **Before it leaves this device** — three switches, all off by default:
-   - *Remove pictures* — images are dropped and the row says so (off: every picture you attached travels with its conversation);
-   - *Remove tool results* — tool calls stay, their outputs are replaced by a marker;
-   - *Replace URLs with example.com* — every link in your turns, answers and tool arguments.
-4. **Token.** The first time, paste a Hugging Face token with **write** access. It is verified against `whoami` before it is stored, lives in the Keychain, and is sent only to `huggingface.co`. Already signed in under Settings › Hugging Face? This step is skipped.
-5. **Dataset.** Pick one of your existing private datasets, or type a name for a new one (created private). The repository line shows exactly where the rows go.
-6. **Push.** One commit: `data/train-<timestamp>.jsonl`, `images/<sha>.png` for kept pictures, and a `README.md` dataset card (tags `loopl`, `loopl-conversations`). Later shares append a new shard; nothing already there is touched. The success screen links to the files.
+loopl checks the dataset’s owner and visibility again before committing. If a name is already in use, choose an existing private dataset or use a different name.
 
-## What a row contains
+## What an upload contains
 
-One JSON line per conversation, following loopl-train's `schema/conversation.schema.json`:
+Each upload adds a JSONL file and updates the dataset’s README. If you keep pictures, the app also uploads the image files.
 
-| field | content |
+| Included data | Purpose |
 |---|---|
-| `messages` | the loopl system prompt (versioned), your turns, the model's answers, tool calls with their results — in order |
-| `tools` | the tool specs the thread offered, so the model learns *when* to call, not just *what* |
-| `gen` | provenance: model id, app version, platform, timestamp, system-prompt version, which redactions were applied |
-| `images/` | referenced by hash from the row; only when *Remove pictures* is off |
+| User messages, model answers, fixed training prompt, tool definitions and calls | Reconstruct each finished conversation for training |
+| Optional images and tool results | Include visual examples and tool output when you choose to keep them |
+| Video filename, duration, frame details and transcripts when present | Describe video inputs without uploading the original video file |
+| A hashed conversation ID, model and app version, platform, timestamp and redaction choices | Identify the record and how it was prepared |
 
-Rows that would not validate are never written — the review screen is the validator.
-
-## Privacy
-
-- Private repo, your account, your token. loopl has no server in this path.
-- Redaction runs on the device before anything is encoded; the preview shows the redacted bytes.
-- Removing the token (Settings › Hugging Face, or *Sign out* on the dataset step) deletes it from the Keychain.
-
-The SDK side: `ConversationExport.record(_:options:)` turns a `Thread` into one validated row (redaction in `Options`), `shard(_:options:)` batches rows into the JSONL + images + card a push commits, and `validate(_:)` lists schema problems; `HFHubClient` — see [Private repos](../sdk/models.md#private-repos) in the SDK docs. Then [train on it](train.md).
-
----
-
-<div class="l-actions l-actions--page"><a class="l-btn l-btn--ink l-btn--tf" href="https://testflight.apple.com/join/uUNjfzW9">Get it on TestFlight</a><a class="l-link" href="index.md">The app</a></div>
+Approving an upload does not start training. Manage or delete remote copies from your Hugging Face account. **Settings → Hugging Face → Remove token** signs the app out. See [Privacy](../privacy.md) or [contact support](../support.md).
