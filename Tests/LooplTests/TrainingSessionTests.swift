@@ -58,7 +58,16 @@ final class TrainingSessionTests: XCTestCase {
         XCTAssertEqual(s.jobURL?.absoluteString, "https://huggingface.co/jobs/cagataydev/6ac4711f404719ba3765bbc4")
     }
 
-    func testLaunchSkipsUploadWhenTheSameScriptVersionIsThere() async throws {
+    func testSameVersionWithDifferentContentsDoesNotSkipBundledScript() async throws {
+        let t = Replay()
+        let path = "/datasets/cagataydev/loopl-app-smoke-data"
+        t.on("GET", path + "/resolve/main/train/loopl_sft.py", String(decoding: Self.script, as: UTF8.self) + "# different")
+        t.on("POST", "/api" + path + "/commit/main", #"{"commitOid":"abc","commitUrl":"u","success":true}"#)
+        try await makeSession(t).ensureScript()
+        XCTAssertEqual(t.paths("POST"), ["/api" + path + "/commit/main"])
+    }
+
+    func testLaunchSkipsUploadWhenTheSameScriptIsThere() async throws {
         let t = Replay()
         t.on("GET", "/datasets/cagataydev/loopl-app-smoke-data/resolve/main/train/loopl_sft.py", String(decoding: Self.script, as: UTF8.self))
         t.on("POST", "/api/jobs/cagataydev", Self.jobJSON)

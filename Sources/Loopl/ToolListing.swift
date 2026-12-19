@@ -71,8 +71,9 @@ public struct ToolListing: Sendable, Hashable {
 
     /// Which tools stop at an approval card, and for what. Reads have no entry.
     public static let approvalNotes: [String: String] = [
-        "http": "Asks before POST, PUT, PATCH or DELETE — reads go through.",
-        "open_app": "Asks before leaving loopl, unless the app's scheme is on your allowlist.",
+        "http": "Asks before every web request, including reads.",
+        "open_app": "Asks before sharing a link with another app.",
+        "location": "Asks before using Apple to look up your city online.",
         "clipboard_write": "Asks before replacing what is on your clipboard.",
         "calendar_create": "Asks before adding an event.",
         "reminders_create": "Asks before adding a reminder.",

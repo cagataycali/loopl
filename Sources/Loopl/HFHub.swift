@@ -17,7 +17,15 @@ public struct HFURLSessionTransport: HFTransport {
     public init() {}
     public func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
         guard !NetworkPolicy.isOffline else { throw HFHubError.offline }
-        let (data, resp) = try await NetworkPolicy.session.data(for: request)
+        // A download can redirect to Hugging Face's CDN. The approved upload
+        // body and job secrets must go only to the selected API endpoint.
+        let delegate: any URLSessionTaskDelegate
+        if request.httpMethod == "GET" || request.httpMethod == "HEAD" {
+            delegate = RedirectScrubber(host: request.url?.absoluteString ?? "")
+        } else {
+            delegate = NetworkPolicy.NoRedirect()
+        }
+        let (data, resp) = try await NetworkPolicy.session.data(for: request, delegate: delegate)
         guard let http = resp as? HTTPURLResponse else { throw HFHubError.http(0, request.url?.path ?? "", "no HTTP response") }
         return (data, http)
     }
@@ -267,6 +275,20 @@ public struct HFHubClient: Sendable {
     public func repoExists(_ repo: String, type: RepoType = .dataset) async throws -> Bool {
         do { _ = try await send(get("/api/\(type.apiPath)/\(repo)")); return true }
         catch HFHubError.notFound { return false }
+    }
+
+    /// Re-check ownership and visibility immediately before an upload or job.
+    /// The picker can be stale and a missing visibility field must never imply private.
+    public func requirePrivateDataset(_ repo: String, ownedBy user: String) async throws {
+        let parts = repo.split(separator: "/", omittingEmptySubsequences: false)
+        guard parts.count == 2, parts[0] == user, !parts[1].isEmpty, !user.isEmpty,
+              parts.allSatisfy({ $0 != "." && $0 != ".." && $0.allSatisfy { $0.isLetter || $0.isNumber || "-_.".contains($0) } })
+        else { throw HFHubError.forbidden("Choose a dataset in your own account.") }
+        let (data, _) = try await send(get("/api/datasets/\(repo)"), requiresToken: true)
+        let dataset = try Self.decode(DatasetSummary.self, data, what: "dataset")
+        guard dataset.id == repo, dataset.isPrivate else {
+            throw HFHubError.forbidden("Choose a private dataset in your own account.")
+        }
     }
 
     public func fileExists(repo: String, type: RepoType = .dataset, revision: String = "main", path: String) async throws -> Bool {

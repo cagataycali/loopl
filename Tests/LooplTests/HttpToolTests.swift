@@ -177,9 +177,10 @@ final class HttpToolTests: XCTestCase {
         XCTAssertLessThan(out.count, 3200)
     }
 
-    func testRedirectIsFollowed() async throws {
-        let out = try await HttpTool().call(["url": .string("\(base)/redirect")])
-        XCTAssertEqual(try json(out)["path"] as? String, "/landed")
+    func testRedirectNeedsAnotherApproval() async throws {
+        await assertThrows(HttpTool(), ["url": .string("\(base)/redirect")], contains: "separate request")
+        await assertThrows(HttpTool(), ["url": .string("\(base)/redirect"), "method": "POST", "body": "private"],
+                           contains: "separate request")
     }
 
     func testOfflineRefusesBeforeTouchingTheNetwork() async throws {

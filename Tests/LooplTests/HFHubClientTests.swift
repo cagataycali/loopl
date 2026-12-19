@@ -49,6 +49,24 @@ final class HFHubClientTests: XCTestCase {
         HFHubClient(token: token, transport: t)
     }
 
+    func testPrivateDatasetMustMatchCurrentUserNameAndVisibility() async throws {
+        let t = ReplayTransport(), path = "/api/datasets/a/notes"
+        for repo in ["b/notes", "a/", "a/../another", "a/..", "a/notes?public"] {
+            do { try await client(t).requirePrivateDataset(repo, ownedBy: "a"); XCTFail("accepted \(repo)") }
+            catch HFHubError.forbidden { }
+        }
+        XCTAssertTrue(t.requests.isEmpty)
+        for data in [#"{"id":"a/notes"}"#, #"{"id":"a/notes","private":false}"#,
+                     #"{"id":"b/notes","private":true}"#, #"{"id":"a/moved","private":true}"#] {
+            t.on("GET", path, text: data)
+            do { try await client(t).requirePrivateDataset("a/notes", ownedBy: "a"); XCTFail("accepted \(data)") }
+            catch HFHubError.forbidden { }
+        }
+        t.on("GET", path, text: #"{"id":"a/notes","private":true}"#)
+        try await client(t).requirePrivateDataset("a/notes", ownedBy: "a")
+        XCTAssertTrue(t.requests.allSatisfy { $0.httpMethod == "GET" && $0.httpBody == nil })
+    }
+
     // MARK: whoami
 
     func testWhoAmIParsesClassicWriteToken() throws {

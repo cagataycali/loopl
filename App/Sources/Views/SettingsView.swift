@@ -34,13 +34,9 @@ struct SettingsView: View {
 
                 Section {
                     Toggle(isOn: $settings.offline) { Label("Offline mode", systemImage: LooplDesign.iconOffline) }
-                    Picker(selection: $settings.askBefore) {
-                        Text("Every request").tag(ApprovalPolicy.Mode.always)
-                        Text("Sending or changing data").tag(ApprovalPolicy.Mode.mutating)   // not "Writes only"
-                        Text("Never").tag(ApprovalPolicy.Mode.never)
-                    } label: { Label("Ask before", systemImage: "hand.raised") }
+                    NearbyProgramLink(engine: engine)
                 } header: { Text("Network") } footer: {
-                    Text(askBeforeFooter)
+                    Text("Offline mode blocks the web tool, Hugging Face and downloads. Bluetooth sharing still works. Tools ask before making web requests or opening other apps.")
                 }
 
                 HuggingFaceSection(hf: engine.hf, settings: settings)
@@ -85,7 +81,12 @@ struct SettingsView: View {
                     runtimeStatus("Fast engine (MLX)", MLXModel.availability())
                     runtimeStatus("Apple Intelligence", AppleFoundationModel.availability())
                     runtimeStatus("Older-format engine (llama.cpp)", GGUFModel.availability())
-                    Link(destination: URL(string: "https://loopl.dev/privacy")!) { Label("Privacy — nothing leaves the device", systemImage: "hand.raised") }
+                    NavigationLink { AppPrivacyView() } label: { Label("Privacy & sharing", systemImage: "hand.raised") }
+                        .accessibilityIdentifier("settings-privacy")
+                    Link(destination: URL(string: "https://loopl.dev/support/")!) { Label("Get support", systemImage: "questionmark.circle") }
+                    Link(destination: URL(string: "mailto:cagatay.developer@gmail.com?subject=loopl%20support")!) {
+                        Label("cagatay.developer@gmail.com", systemImage: "envelope").font(.callout)
+                    }
                     Link(destination: URL(string: "https://loopl.dev")!) { Label("loopl.dev", systemImage: "book") }
                     Link(destination: URL(string: "https://github.com/cagataycali/loopl")!) { Label("Source on GitHub", systemImage: "chevron.left.forwardslash.chevron.right") }
                     Button { NotificationCenter.default.post(name: Onboarding.replay, object: nil) } label: { Label("Show intro again", systemImage: "sparkles") }
@@ -106,16 +107,6 @@ struct SettingsView: View {
         var parts = ["\(ByteSize.label(store.diskUsed, zero: "None")) on this \(LooplDesign.deviceName)"]
         for v in store.storage.volumes { parts.append(v.connected ? "\(ByteSize.label(v.used)) on \(v.name)" : "\(v.name) not connected") }
         return parts.joined(separator: " · ")
-    }
-
-    private var askBeforeFooter: String {
-        // copy pass 3: two lines on a 16 Pro, each toggle's effect in one clause.
-        let base = "Offline mode stops all network use, downloads included. "
-        switch settings.askBefore {
-        case .always: return base + "Every web request waits for your tap."
-        case .mutating: return base + "Reading a page runs on its own; sending or changing data waits for your tap (2 minutes, then it is denied)."
-        case .never: return base + "The model's web requests run without asking."
-        }
     }
 
     private func runtimeStatus(_ name: String, _ a: RuntimeAvailability) -> some View {

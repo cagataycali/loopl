@@ -95,7 +95,7 @@ public final class HFSession {
 
 /// Settings › Hugging Face. Signed out: a SecureField + "Verify" (the token is checked with whoami
 /// before it is kept). Signed in: avatar, name, token label, scope badges, Remove. The copy says the
-/// three true things: Keychain only, sent only to huggingface.co, what it unlocks.
+/// who receives the token, where it is saved and what it unlocks.
 struct HuggingFaceSection: View {
     @Bindable var hf: HFSession
     @Bindable var settings: AppSettings
@@ -130,7 +130,6 @@ struct HuggingFaceSection: View {
                 .autocorrectionDisabled()
                 .focused($focused)
                 .submitLabel(.go)
-                .onSubmit { verify() }
                 .accessibilityIdentifier("hf-token-field")
             if hf.verifying {
                 PulsingMark().frame(width: 16, height: 16).transition(.opacity)
@@ -195,11 +194,10 @@ struct HuggingFaceSection: View {
     }
 
     @ViewBuilder private func avatar(_ who: HFSession.Identity) -> some View {
-        AsyncImage(url: who.avatarURL) { phase in
-            if let img = phase.image { img.resizable().scaledToFill() }
-            else { Image(systemName: "person.crop.circle.fill").resizable().foregroundStyle(.secondary) }
-        }
+        Text(String(who.name.prefix(1)).uppercased())
+        .font(.headline)
         .frame(width: 40, height: 40)
+        .background(LooplDesign.accent.opacity(0.12))
         .clipShape(Circle())
         .overlay(Circle().strokeBorder(.quaternary, lineWidth: 0.5))
         .accessibilityHidden(true)
@@ -208,13 +206,13 @@ struct HuggingFaceSection: View {
     private var footer: String {
         if let who = hf.identity {
             let missing = HFAccount.Scope.allCases.filter { !who.scopes.contains($0) }
-            var s = "Stored in this device's Keychain, sent only to huggingface.co. "
+            var s = "Saved in Keychain for Hugging Face requests. Sharing and paid training each require approval. "
             if missing.isEmpty { s += "Signed in. loopl can download your private models, share conversations to your account and train there." }
             else { s += "To " + missing.map(\.needed).joined(separator: " and ") + ", create a token with " + missing.map(\.label).joined(separator: " + ") + " access." }
             return s
         }
         // For someone who has never heard of it: what Hugging Face is, then what signing in unlocks.
-        return "Optional. Hugging Face hosts models online. Sign in to download your private ones, share conversations and train there. The token stays in the Keychain, sent only to huggingface.co."
+        return "Optional. Verify sends your token to Hugging Face to check your account and saves it in Keychain for future requests. A read token lets you download private models. Uploads and paid training require separate approval."
     }
 }
 

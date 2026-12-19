@@ -6,7 +6,7 @@ import LooplUI
 
 /// First launch (no model ever used, nothing downloaded): ONE sheet to pick the first model instead of silently
 /// fetching 335 MB. Three cards (size, what it can do, vision), a network line that tells the truth about Wi-Fi vs
-/// cellular, the mark as the progress ring once chosen, and "nothing leaves the device". Skip = today's bootstrap.
+/// cellular and the mark as the progress ring once chosen. Skip only opens an existing model.
 enum Onboarding {
     static let doneKey = "loopl.onboarded"
     /// The pick the flow lands on: loopl 2B — the best balance of speed and quality on an iPhone.
@@ -383,7 +383,7 @@ struct OnboardingView: View {
             // The story page just said it; on the pick page the line costs the room the Apple Intelligence card needs
             // to be on screen without scrolling. It is back while downloading.
             if started || needsSignIn {
-                Label("Runs on this \(LooplDesign.deviceName). Nothing you type leaves the device.", systemImage: "lock.fill")
+                Label("Answers run on this \(LooplDesign.deviceName). You choose what to share.", systemImage: "lock.fill")
                     .font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
                     .labelStyle(.titleAndIcon)
             }
@@ -491,8 +491,8 @@ struct OnboardingView: View {
         let (icon, text): (String, String) =
             have ? ("checkmark.circle", "Already on this \(LooplDesign.deviceName) — nothing to download.")
             : !net.online ? ("wifi.slash", "You're offline — connect to download \(size).")
-            : net.expensive ? ("antenna.radiowaves.left.and.right", "You're on cellular — this is a \(size) download. Wi-Fi is better.")
-            : ("wifi", "Downloads once over Wi-Fi (\(size)), then works offline.")
+            : net.expensive ? ("antenna.radiowaves.left.and.right", "Hugging Face download over cellular (\(size)). Wi-Fi is better.")
+            : ("wifi", "Download from Hugging Face over Wi-Fi (\(size)), then use offline.")
         return Label(text, systemImage: icon)
             .font(.footnote.weight(.medium))
             .foregroundStyle(!have && (net.expensive || !net.online) ? Color.orange : .secondary)
@@ -681,7 +681,7 @@ struct HFSignInSheet: View {
                         .accessibilityIdentifier("onboarding-hf-token")
                     if let e = hf.error { Text(e).font(.footnote).foregroundStyle(.red) }
                 } header: { Text("Access token") } footer: {
-                    Text("A read token downloads your private models; a write token also lets you share conversations and train. It stays in this device's Keychain and is only ever sent to huggingface.co.")
+                    Text("Sign in sends your token to Hugging Face to verify your account and saves it in Keychain. A read token lets you download private models. Uploads and paid training require separate approval.")
                 }
                 Section {
                     Link("Create a token on huggingface.co", destination: URL(string: "https://huggingface.co/settings/tokens")!)

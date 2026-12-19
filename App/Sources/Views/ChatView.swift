@@ -193,15 +193,19 @@ struct ChatView: View {
 
     private var emptyHint: String {
         switch engine.readiness {
-        case .ready(let s): "**\(s.displayName)** is ready. Everything runs on this device."
+        case .ready(let s): "**\(s.displayName)** is ready. Answers run on this device."
         case .downloading, .loading, .repairing: "Getting your model ready — the first launch downloads it once."
         case .failed: "No model is running yet."
-        case .idle: "Runs on this \(LooplDesign.deviceName). Nothing leaves it."
+        case .idle: "Answers run on this \(LooplDesign.deviceName). You choose what to share."
         }
     }
     /// "Pick a model in Models" used to be bold text nobody could tap: now a button that opens the tab.
     private var emptyAction: EmptyState.Action? {
-        guard case .failed = engine.readiness, !inSplit else { return nil }
+        switch engine.readiness {
+        case .idle: break
+        case .failed where !inSplit: break
+        default: return nil
+        }
         return .init(title: "Pick a model", id: "chat-empty-pick-model") { NotificationCenter.default.post(name: RootView.openModels, object: nil) }
     }
 

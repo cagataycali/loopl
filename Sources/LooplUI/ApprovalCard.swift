@@ -34,7 +34,11 @@ public struct ApprovalCard: View {
         VStack(alignment: .leading, spacing: 10) {
             header
             if decision == nil {
-                if let detail = request.detail { Text(detail).font(.footnote).foregroundStyle(.secondary) }
+                if let detail = request.detail { Text(verbatim: detail).font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
+                if let url = request.url {
+                    Text(verbatim: url).font(.caption.monospaced()).textSelection(.enabled)
+                        .fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("approval-destination")
+                }
                 if !request.headers.isEmpty { headersView }
                 if let preview = request.bodyPreview, !preview.isEmpty { bodyPreview(preview) }
                 actions
@@ -84,7 +88,7 @@ public struct ApprovalCard: View {
                 Text(what).font(.callout).lineLimit(3)
                     .accessibilityIdentifier("approval-what")
             }
-            if let path = pathLine {
+            if decision != nil, let path = pathLine {
                 Text(path).font(.caption.monospaced()).foregroundStyle(.secondary)
                     .lineLimit(stacked ? 3 : 1).truncationMode(stacked ? .tail : .middle)
             }
@@ -132,7 +136,7 @@ public struct ApprovalCard: View {
                 let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0)) : AnyLayout(HStackLayout(spacing: 6))
                 layout {
                     Text(k).font(.caption2.monospaced().weight(.semibold)).foregroundStyle(.secondary)
-                    Text(request.headers[k] ?? "").font(.caption2.monospaced()).foregroundStyle(.secondary).lineLimit(stacked ? 2 : 1)
+                    Text(request.headers[k] ?? "").font(.caption2.monospaced()).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
             }
         }
@@ -156,7 +160,7 @@ public struct ApprovalCard: View {
             .accessibilityLabel((showBody ? "hide \(bodyWord)" : "show \(bodyWord)") + ", \(preview.utf8.count) bytes")
             .accessibilityIdentifier("approval-\(bodyWord)-toggle")
             if showBody {
-                Text(preview).font(.footnote.monospaced()).textSelection(.enabled).lineLimit(14)
+                Text(verbatim: preview).font(.footnote.monospaced()).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("approval-\(bodyWord)-preview")
                     .padding(10)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -193,21 +197,23 @@ public struct ApprovalCard: View {
             }
             .buttonStyle(ApprovalPressStyle())
             .accessibilityHint("the model is told you refused")
-            Button {
-                LooplDesign.haptic()
-                editing = true
-            } label: {
-                Group {
-                    if stacked { Label("Edit", systemImage: "pencil").frame(maxWidth: .infinity) }
-                    else { Image(systemName: "pencil").frame(width: 44) }
+            if !request.input.isEmpty && request.toolName != "location" {
+                Button {
+                    LooplDesign.haptic()
+                    editing = true
+                } label: {
+                    Group {
+                        if stacked { Label("Edit", systemImage: "pencil").frame(maxWidth: .infinity) }
+                        else { Image(systemName: "pencil").frame(width: 44) }
+                    }
+                    .font(.callout.weight(.semibold)).padding(.vertical, 9)
+                    .background(LooplDesign.tertiaryFill, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+                    .foregroundStyle(.primary)
                 }
-                .font(.callout.weight(.semibold)).padding(.vertical, 9)
-                .background(LooplDesign.tertiaryFill, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
-                .foregroundStyle(.primary)
+                .buttonStyle(ApprovalPressStyle())
+                .accessibilityLabel("Edit")
+                .accessibilityHint("change the request before approving")
             }
-            .buttonStyle(ApprovalPressStyle())
-            .accessibilityLabel("Edit")
-            .accessibilityHint("change the request before approving")
         }
         .padding(.top, 2)
         .transition(reduceMotion ? .opacity : .opacity.combined(with: .move(edge: .bottom)))
@@ -235,6 +241,7 @@ public struct ApprovalCard: View {
     /// exactly what the tool will do ("Sends 41 bytes of JSON to api.notes.app."), so the pill is the headline, not
     /// the explanation. The colour (accent · amber · red) still carries the grade.
     public static func riskWord(of request: ApprovalRequest) -> String {
+        if ["open_app", "location"].contains(request.toolName) { return "shares data" }
         switch request.risk {
         case .low:    return "only reads"
         case .medium: return request.host == nil ? "makes a change" : "sends data out"
@@ -244,6 +251,7 @@ public struct ApprovalCard: View {
     /// The same fact as a sentence, for VoiceOver — the pill is a visual shorthand and is folded into the card's
     /// combined label. Before this, a VoiceOver user heard the severity only on a `.high` card.
     public static func riskSentence(of request: ApprovalRequest) -> String {
+        if ["open_app", "location"].contains(request.toolName) { return "It shares data outside loopl." }
         switch request.risk {
         case .low:    return "It only reads."
         case .medium: return request.host == nil ? "It changes something on your phone." : "It sends data off your phone."

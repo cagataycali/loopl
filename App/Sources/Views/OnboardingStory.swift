@@ -15,8 +15,8 @@ enum OnboardingStory {
         let line: String
     }
     static let pages: [Page] = [
-        Page(id: 0, headline: "Works with the network off.", line: "The model runs on the chip in your pocket. Airplane mode changes nothing."),
-        Page(id: 1, headline: "Asks before it acts.", line: "Anything that leaves the device waits for your tap. Deny, and the model is told so."),
+        Page(id: 0, headline: "Works with the network off.", line: "Download a model once. It can even answer a friend over Bluetooth when you choose Share on Mesh."),
+        Page(id: 1, headline: "Asks before it acts.", line: "Check where a tool wants to send data. Approve or deny each web request and app link."),
         Page(id: 2, headline: "Sees. Listens.", line: "Send a photo. Record a take. The tools do the rest — on the device."),
     ]
     static let tagline = "Agents that run on your phone."
@@ -153,18 +153,18 @@ private struct ApprovalScene: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private static let request = ApprovalRequest(
-        id: "onb-approval", toolName: "http", title: "POST api.notes.app",
-        method: "POST", url: "https://api.notes.app/v1/notes",
+        id: "onb-approval", toolName: "http", title: "POST notes.example",
+        method: "POST", url: "https://notes.example/notes",
         headers: ["Content-Type": "application/json"],
-        bodyPreview: #"{"text":"Build is green ✓","tags":["ci"]}"#,
-        detail: "Sends 41 bytes of JSON to api.notes.app.", risk: .medium,
-        input: ["method": .string("POST"), "url": .string("https://api.notes.app/v1/notes")])
+        bodyPreview: #"{"text":"Meet at the blue tent at six"}"#,
+        detail: "Practice only. Nothing will be sent.", risk: .medium,
+        input: ["method": .string("POST"), "url": .string("https://notes.example/notes")])
     private static let use = ToolUse(toolUseId: "onb-approval", name: "http", input: request.input)
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             if sent {
-                UserTurn("Post “Build is green ✓” to my notes.", menu: false)
+                UserTurn("Save “Meet at the blue tent at six” to my notes.", menu: false)
                     .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
             }
             if card {
@@ -189,12 +189,11 @@ private struct ApprovalScene: View {
             sent = false; card = false; decision = nil; showRow = false; result = nil; reply = ""
             guard active else { return }
             try? await Task.sleep(for: .seconds(0.5))
+            guard !Task.isCancelled else { return }
             sent = true
             try? await Task.sleep(for: .seconds(0.8))
+            guard !Task.isCancelled else { return }
             card = true
-            // Left alone, the preview approves itself after a beat — the page still tells the story in a recording.
-            try? await Task.sleep(for: .seconds(3.2))
-            if !Task.isCancelled, decision == nil { decide(.approve) }
         }
     }
 
@@ -211,16 +210,16 @@ private struct ApprovalScene: View {
             guard !Task.isCancelled, active else { return }
             if d.isApproved {
                 result = ToolResult(toolUseId: Self.use.toolUseId, name: "http", status: .success,
-                                    content: "HTTP 201 Created\n{\"id\":\"n_8f2\"}", durationMs: 212)
+                                    content: "Example approved. No network request was made.", durationMs: 0)
                 try? await Task.sleep(for: .seconds(0.5))
                 guard !Task.isCancelled else { return }
-                reply = "Posted — note `n_8f2` is in your notebook."
+                reply = "You approved the example. A real web request waits for this tap."
             } else {
                 result = ToolResult(toolUseId: Self.use.toolUseId, name: "http", status: .error,
                                     content: "Tool call denied by the user. Do not retry it; continue without it.", durationMs: 1)
                 try? await Task.sleep(for: .seconds(0.5))
                 guard !Task.isCancelled else { return }
-                reply = "Okay — I didn't send it. Your note is still here if you change your mind."
+                reply = "You declined the example. Nothing was sent."
             }
         }
     }

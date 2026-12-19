@@ -19,7 +19,9 @@ struct HubShareView: View {
                 switch share.stage {
                 case .review: review
                 case .account: account
-                case .repo: repo
+                case .repo:
+                    if let upload = share.pending { consent(upload) }
+                    else { repo }
                 case .pushing(let label): progress(label)
                 case .done(let url, let rows, let images): done(url, rows: rows, images: images)
                 case .failed(let msg): failed(msg)
@@ -69,7 +71,7 @@ struct HubShareView: View {
             } header: {
                 Text("\(shard.records.count) of \(share.conversations.count) conversation\(share.conversations.count == 1 ? "" : "s") will be shared")
             } footer: {
-                Text("Each conversation is shared as it happened: your messages, the model's answers\(share.hasTools ? ", and the tools it used" : "").")
+                Text("Review your messages and the model’s answers\(share.hasTools ? ", including tool names and arguments" : ""). They may contain personal information.")
             }
 
             Section("Before it leaves this device") {
@@ -92,7 +94,7 @@ struct HubShareView: View {
                     LabeledContent("Preview") { Text(sizeLine(shard)).foregroundStyle(.secondary) }
                 }
             } footer: {
-                Text("One jsonl line per conversation in `data/train-<timestamp>.jsonl`; pictures as `images/<hash>.png`. Private repo, your account, your Hugging Face token stays in the Keychain.")
+                Text("Continue to choose a private dataset. If signed in, loopl uses your token to check your account and list datasets on Hugging Face. You’ll approve the upload separately.")
             }
         }
         .looplScrollClearance()
@@ -123,15 +125,13 @@ struct HubShareView: View {
                 SecureField("hf_…", text: $share.tokenDraft)
                     .textContentType(.password).autocorrectionDisabled().textInputAutocapitalization(.never)
                     .font(.system(.body, design: .monospaced))
-                    .submitLabel(.go)
-                    .onSubmit { Task { await share.verify(nil) } }
                     .accessibilityLabel("Hugging Face token")
                     .accessibilityIdentifier("hubshare.token")
             } header: {
                 Text("Your Hugging Face token")
             } footer: {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("Needs **write** access to repositories (a classic *write* token, or a fine-grained token with *Write access to contents of all repos*). It is stored in this device's Keychain and sent only to huggingface.co.")
+                    Text("Verify sends your token to Hugging Face to check write access and list your private datasets. loopl saves the token in Keychain. You can remove it in Settings.")
                     Button("Get a token at huggingface.co/settings/tokens") { openURL(URL(string: "https://huggingface.co/settings/tokens")!) }
                         .font(.footnote)
                 }
@@ -187,12 +187,65 @@ struct HubShareView: View {
                 LabeledContent("Conversations", value: "\(share.shard.records.count)")
                 LabeledContent("Upload", value: sizeLine(share.shard))
             } footer: {
-                Text(share.createsNewRepo ? "A private dataset repo is created in your account; later shares append new shards to it." : "A new shard is appended; nothing already there is touched.")
+                Text(share.createsNewRepo ? "After approval, loopl creates a private dataset in your account." : "After approval, loopl adds a data file and updates the dataset’s README.")
             }
         }
         .safeAreaInset(edge: .bottom) {
-            primaryButton("Push \(share.shard.records.count) conversation\(share.shard.records.count == 1 ? "" : "s")", id: "hubshare.push", disabled: share.targetRepo == nil) {
-                LooplDesign.haptic(1); Task { await share.push() }
+            primaryButton("Review upload", id: "hubshare.review", disabled: share.targetRepo == nil) {
+                LooplDesign.haptic(); share.reviewUpload()
+            }
+        }
+    }
+
+    private func consent(_ upload: HubShare.Upload) -> some View {
+        List {
+            Section {
+                Label("Hugging Face, Inc.", systemImage: "arrow.up.circle").font(.headline)
+                Text(upload.repo).font(.callout.monospaced()).textSelection(.enabled)
+                LabeledContent("Conversations", value: "\(upload.shard.records.count)")
+                LabeledContent("Pictures", value: "\(upload.shard.images.count)")
+                LabeledContent("Tool results", value: upload.redaction.stripToolResults ? "Removed" : "Included if present")
+                LabeledContent("URLs", value: upload.redaction.anonymiseURLs ? "Replace detected links" : "Keep")
+            } header: {
+                Text("Allow this upload to a private dataset?")
+            } footer: {
+                Text("Your token authorizes storage in your Hugging Face account. Only share data you have permission to share.")
+            }
+            Section("Also included") {
+                Text("Messages and answers, tool definitions and arguments, and any transcripts, video filenames and video details. These can contain personal information even with pictures and tool results removed.")
+                Text("Model, app version, platform, export time, redaction choices and a hashed conversation ID.")
+                NavigationLink("Review all selected data") {
+                    List(upload.shard.records.indices, id: \.self) { i in
+                        let record = upload.shard.records[i]
+                        NavigationLink("Conversation \(i + 1)") {
+                            ScrollView {
+                                LazyVStack(alignment: .leading, spacing: 14) {
+                                    ForEach(record.images.indices, id: \.self) { index in
+                                        if let image = UIImage(data: record.images[index].data) {
+                                            Image(uiImage: image).resizable().scaledToFit()
+                                                .accessibilityLabel("Picture \(index + 1)")
+                                        }
+                                    }
+                                    Text(verbatim: record.line).font(.caption.monospaced())
+                                        .textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+                                }.padding()
+                            }.navigationTitle("Conversation \(i + 1)")
+                        }
+                    }.navigationTitle("Selected data")
+                }
+            }
+            Section {
+                Text("Manage access and delete the dataset on Hugging Face. Deleting the local chats won’t remove those copies. Training requires a separate approval.")
+                NavigationLink("Privacy & sharing") { AppPrivacyView() }
+            }
+            Section {
+                Button("Allow upload") {
+                    LooplDesign.haptic(1)
+                    Task { await share.approveUpload(upload.id) }
+                }
+                .accessibilityIdentifier("hubshare.push")
+                Button("Go back", role: .cancel) { share.cancelUpload() }
+                    .accessibilityIdentifier("hubshare.back")
             }
         }
     }

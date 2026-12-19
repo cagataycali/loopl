@@ -60,9 +60,21 @@ public final class TrainingSession {
     /// Step 1+2 of the launch contract: script into `<dataset>/train/loopl_sft.py` (skipped when the same version is already there),
     /// then `POST /api/jobs/<user>`. Returns the job id. Errors leave `phase == .failed`.
     @discardableResult
-    public func launch(now: Date = Date()) async throws -> String {
+    public func launch(now: Date = Date(), requirePrivateRepos: Bool = false) async throws -> String {
         guard let token = client.token, !token.isEmpty else { phase = .failed(jobId: nil, reason: HFHubError.noToken.errorDescription ?? "no token"); throw HFHubError.noToken }
         do {
+            if requirePrivateRepos {
+                phase = .preparing("Checking dataset and output privacy")
+                try await client.requirePrivateDataset(plan.dataset, ownedBy: user)
+                let output = plan.outputRepo(user: user)
+                let destinations = [output] + (plan.skipMLX ? [] : [output + "-4bit"]) + (plan.skipGGUF ? [] : [output + "-GGUF"])
+                guard !plan.outputName.isEmpty else { throw HFHubError.forbidden("Choose a new output name.") }
+                for repo in destinations {
+                    if try await client.repoExists(repo, type: .model) {
+                        throw HFHubError.conflict("Choose a new output name. \(repo) already exists.")
+                    }
+                }
+            }
             phase = .preparing("Uploading training script")
             try await ensureScript()
             phase = .preparing("Creating job on Hugging Face")
@@ -150,11 +162,11 @@ public final class TrainingSession {
         return s
     }
 
-    /// Commits the bundled script when the repo has none or an older `SCRIPT_VERSION`.
+    /// Only reuse a byte-for-byte copy of the reviewed script.
     func ensureScript() async throws {
         let repo = plan.dataset
         if let existing = try? await client.fileData(repo: repo, type: .dataset, path: TrainingLaunch.scriptPath),
-           TrainingLaunch.scriptVersion(in: String(decoding: existing, as: UTF8.self)) == scriptVersion {
+           existing == script {
             return
         }
         _ = try await client.commit(repo: repo, type: .dataset, summary: "loopl: training script \(scriptVersion ?? "")",

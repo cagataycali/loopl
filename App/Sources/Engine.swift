@@ -5,6 +5,7 @@ import Loopl
 import LooplRuntimes
 import LooplUI
 import LooplAppleTools
+import LooplMesh
 
 /// App-wide settings, persisted in UserDefaults. Generation limits are not
 /// settings any more: the loop runs until the model stops, the context is the
@@ -69,8 +70,7 @@ public final class AppSettings {
     public var showGGUF: Bool { didSet { UserDefaults.standard.set(showGGUF, forKey: "loopl.gguf") } }
     /// Catalog id of the model to load at launch (the last one the user picked).
     public var lastModelId: String? { didSet { UserDefaults.standard.set(lastModelId, forKey: "loopl.lastModel") } }
-    /// Settings › Ask before: which `http` calls show an approval card (SDK `ApprovalPolicy.Mode`). Read by the policy hook on every call.
-    public var askBefore: ApprovalPolicy.Mode { didSet { UserDefaults.standard.set(askBefore.rawValue, forKey: Self.askBeforeKey) } }
+
     /// Settings › Haptics — ON by default; off silences loopl's own feedback (send, tool start/finish, model loaded…).
     public var haptics: Bool { didSet { UserDefaults.standard.set(haptics, forKey: "loopl.haptics"); LooplDesign.hapticsEnabled = haptics } }
     /// Settings › Appearance — follows the system unless the user picks light or dark.
@@ -80,7 +80,6 @@ public final class AppSettings {
         public var colorScheme: ColorScheme? { switch self { case .system: nil; case .light: .light; case .dark: .dark } }
         public var label: String { switch self { case .system: "System"; case .light: "Light"; case .dark: "Dark" } }
     }
-    nonisolated public static let askBeforeKey = "loopl.askBefore"
 
     /// The default system prompt — yours to edit in Settings; nothing is added in front of it for any model (PR #89).
     /// The memory sentence is MEASURED (MemoryProbeTests, 2026-10-06): without it Qwen3.5-0.8B never calls remember/recall
@@ -111,7 +110,6 @@ public final class AppSettings {
         for name in Self.laterCoreTools where !seen.contains(name) { saved.insert(name); seen.insert(name) }
         d.set(Array(seen), forKey: "loopl.toolsSeen")
         enabledTools = saved
-        askBefore = ApprovalPolicy.Mode(rawValue: d.string(forKey: Self.askBeforeKey) ?? "") ?? .mutating
         showPerformance = d.bool(forKey: "loopl.perf")
         showGGUF = d.bool(forKey: "loopl.gguf") || CommandLine.arguments.contains("--design-gguf")
         lastModelId = d.string(forKey: "loopl.lastModel")
@@ -223,6 +221,15 @@ public final class Engine {
     public let hub: SubAgentHub
     /// One loaded model, many agents: the parent and every child take this gate for each model call (FIFO).
     private let gate = ModelGate()
+    let nearby = NearbyProgram()
+
+    var canHost: Bool { loadedModel?.isDownloadable == true && model != nil && !isGenerating }
+
+    func startNearby(demo: Bool) {
+        guard canHost, let model, let spec = loadedModel else { return }
+        if demo { nearby.startDemo(model: model, spec: spec, gate: gate) }
+        else { nearby.start(model: model, spec: spec, gate: gate) }
+    }
     /// Background children that finished while the parent was busy or the user was typing — woken in order when idle.
     private(set) var pendingWakes: [SubAgentEnvelope] = []
     /// The composer has focus and text in it: a wake waits (wake.ts: never run an autonomous turn over a human mid-sentence).
@@ -334,10 +341,9 @@ public final class Engine {
             return SubAgentContext(model: model, gate: gate, availableTools: await registry.mounted, hooks: [policy])
         }
     }
-    /// Human-in-the-loop policy: reads Settings › Ask before on every call, so no agent rebuild is needed.
-    private let approvalPolicy = ApprovalPolicy(modeProvider: {
-        ApprovalPolicy.Mode(rawValue: UserDefaults.standard.string(forKey: AppSettings.askBeforeKey) ?? "") ?? .mutating
-    })
+    // Parent, child and resumed agents use the same app policy.
+    private let approvalPolicy = AppApprovalPolicy()
+
     /// Answer an `ApprovalCard` (the transcript shows it until the agent emits `.approvalResolved`). A card inside a
     /// sub-agent's card is answered on that child (the parent knows nothing about it).
     public func resolve(_ request: ApprovalRequest, _ decision: ApprovalDecision) {
@@ -405,12 +411,16 @@ public final class Engine {
         return models.filter { $0.isDownloadable && store.storage.anyDriveProblem(for: $0) == nil }.min { $0.sizeBytes < $1.sizeBytes }
     }
 
-    /// First launch: download the default model with inline progress, then load.
-    /// Every launch: load the last-used model. Idempotent.
+    /// Skipping the picker or relaunching after deletion must never start a download.
     public func bootstrap() {
-        guard case .idle = readiness, bootstrapTask == nil, let spec = startupSpec else { return }
+        guard case .idle = readiness, bootstrapTask == nil, let preferred = startupSpec else { return }
+        let spec: ModelSpec
+        if !preferred.isDownloadable || store.localDirectory(preferred) != nil { spec = preferred }
+        else if let local = store.catalog.models.first(where: { $0.isDownloadable && store.localDirectory($0) != nil }) {
+            spec = local
+        } else { return }
         bootstrapTask = Task { [weak self] in
-            await self?.select(spec)
+            await self?.load(spec)
             self?.bootstrapTask = nil
         }
     }
@@ -438,6 +448,7 @@ public final class Engine {
 
     /// Switch to `spec`: download if needed (progress inline), then load. Remembers the choice.
     public func select(_ spec: ModelSpec) async {
+        nearby.stop()
         lastError = nil
         // Taken BEFORE a download: while the files come in, `readiness` is `.downloading`, so `loadedModel` reads nil
         // even though the previous model is still running. `load` needs the spec to bring it back if the new one fails.
@@ -494,6 +505,7 @@ public final class Engine {
     /// when either model alone fits. Disk is the library; RAM holds one model. If the new load fails, the previous
     /// model is reloaded from disk (`fallback`) — one extra load on the failure path instead of a kill on the common one.
     private func load(_ spec: ModelSpec, repaired: Bool, fallback: ModelSpec? = nil) async {
+        nearby.stop()
         // Same guard as the other mutators (`tapControl`, `newConversation`, …): a switch mid-answer would now unload
         // the model the agent is streaming from. Before, the old model stayed resident until the new one had loaded,
         // so a switch during a turn "worked" by accident; the picker row refuses it, but the context menu, Retry /
@@ -598,6 +610,7 @@ public final class Engine {
     }
 
     public func unload() async {
+        nearby.stop()
         await model?.unload()
         model = nil; agent = nil
         readiness = .idle

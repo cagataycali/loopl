@@ -76,6 +76,7 @@ struct ModelsView: View {
                 // 1 — what is on the phone. Empty = a calm shelf, not an error; the hint points down at where models come from.
                 Section {
                     ForEach(here) { spec in row(spec, onDevice: true) }
+                    NearbyProgramLink(engine: engine)
                     if !here.contains(where: \.isDownloadable) {
                         // Nothing downloaded (Apple Intelligence may still be here): one calm line pointing at where models come from.
                         Label {
@@ -93,6 +94,10 @@ struct ModelsView: View {
                     }
                 } header: {
                     Text("On this \(deviceName)").accessibilityIdentifier("models-header-device")
+                } footer: {
+                    if !settings.offline && here.contains(where: \.isDownloadable) {
+                        Text("Pull to refresh and check your model names for updates on Hugging Face.")
+                    }
                 }
                 // 2 — Browse (and the repos added from it that are not here yet).
                 Section {
@@ -150,14 +155,9 @@ struct ModelsView: View {
             .animation(LooplDesign.Motion.faded(LooplDesign.Motion.spring, reduceMotion), value: engine.loadedModel?.id)
             .animation(LooplDesign.Motion.crossfade, value: engine.readiness.isBusy)
             .navigationTitle("Models")
-            // Opening Models asks the Hub what each downloaded model's repo points at now (one cached request per
-            // model per day) and NOTHING else happens — no download without a tap. Skipped in offline mode.
-            .task(id: settings.offline) {
-                guard !settings.offline else { return }
-                await store.checkForNewVersions(token: HFAccount.shared.provider)
-            }
             .refreshable {
                 store.refresh()
+                if !settings.offline { await store.checkForNewVersions(token: HFAccount.shared.provider) }
                 async let a: Void = mine.load(author: engine.hf.author, force: true)
                 async let b: Void = collection.load(author: engine.hf.author, force: true)
                 _ = await (a, b)

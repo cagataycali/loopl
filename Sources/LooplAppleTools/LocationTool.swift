@@ -96,7 +96,9 @@ final class CoreLocationSource: NSObject, LocationSource, CLLocationManagerDeleg
         let loc = try await fix(precise: precise)
         var place = Place(latitude: loc.coordinate.latitude, longitude: loc.coordinate.longitude, accuracy: loc.horizontalAccuracy >= 0 ? loc.horizontalAccuracy : nil,
                           altitude: loc.verticalAccuracy >= 0 ? loc.altitude : nil)
-        if let pm = try? await CLGeocoder().reverseGeocodeLocation(loc).first {
+        let area = CLLocation(latitude: (loc.coordinate.latitude * 100).rounded() / 100,
+                              longitude: (loc.coordinate.longitude * 100).rounded() / 100)
+        if !NetworkPolicy.isOffline, let pm = try? await CLGeocoder().reverseGeocodeLocation(area).first {
             place.name = [pm.locality ?? pm.subLocality ?? pm.name, pm.administrativeArea, pm.country].compactMap { $0 }.joined(separator: ", ")
             place.timeZone = pm.timeZone?.identifier
         }

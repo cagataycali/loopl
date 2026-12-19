@@ -44,23 +44,25 @@
 		<false/>
 	</dict>
 	<key>NSAppleMusicUsageDescription</key>
-	<string>Tell the model which song is playing when you ask. Nothing leaves this device.</string>
+	<string>Tell the local model which song is playing when you ask.</string>
+	<key>NSBluetoothAlwaysUsageDescription</key>
+	<string>Let a device you approve ask your local model questions over Bluetooth while loopl is open. Nearby devices see a temporary name and ID.</string>
 	<key>NSCalendarsFullAccessUsageDescription</key>
-	<string>Let the model read your calendar and add events you approve. Nothing leaves this device.</string>
+	<string>Let the local model read your calendar and add events you approve.</string>
 	<key>NSCameraUsageDescription</key>
-	<string>Take a photo to show the model. It never leaves this device.</string>
+	<string>Take a photo to show the model on this device. Sharing a chat with Hugging Face asks separately.</string>
 	<key>NSContactsUsageDescription</key>
-	<string>Let the model look up a name in your contacts when you ask. Nothing is changed or sent anywhere.</string>
+	<string>Let the local model look up a name in your contacts when you ask.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>Tell the model where you are when it asks — your city by default, exact position only when you allow it. Nothing leaves this device.</string>
+	<string>Give the local model your location when requested. You can choose approximate location.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Record a message for the model to transcribe. Audio never leaves this device.</string>
+	<string>Record audio to transcribe on this device. You choose whether to share a transcript.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>Save pictures the model produced to your library.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Let the model see your newest photos when you ask — Selected Photos is enough. Nothing leaves this device.</string>
+	<string>Let the local model see your newest photos when you ask. Selected Photos is enough.</string>
 	<key>NSRemindersFullAccessUsageDescription</key>
-	<string>Let the model read your reminders and add ones you approve. Nothing leaves this device.</string>
+	<string>Let the local model read your reminders and add ones you approve.</string>
 	<key>UILaunchScreen</key>
 	<dict>
 		<key>UIImageName</key>

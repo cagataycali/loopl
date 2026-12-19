@@ -62,7 +62,7 @@ struct ToolsSection: View {
     /// Footer for the section that holds the disclosure — one sentence collapsed, the rules when open.
     static func footer(expanded: Bool) -> String {
         expanded
-        ? "The model only sees the tools that are on. Fewer tools help a small model, so the everyday set is on and the rest wait here — the model can still switch one on for a single conversation when it needs it. Everything runs on this device; a tool that needs an iOS permission asks for it the first time it runs. Settings › Network › Ask before decides when you are asked first."
+        ? "The model only sees the tools that are on. Fewer tools help a small model, so the everyday set is on and the rest wait here — the model can still switch one on for a single conversation when it needs it. Everything runs on this device; a tool that needs an iOS permission asks for it the first time it runs. Web requests and links to other apps always ask first."
         : "It sees only the tools that are on (it can switch one on for a conversation). Tap Tools to choose."
     }
 
@@ -80,14 +80,6 @@ struct ToolsSection: View {
         }
         ForEach(rows) { row in
             ToolToggleRow(row: row, isOn: binding(row.name)).disabled(!row.available || row.pinned)
-            if row.name == OpenAppTool().name, row.offered {
-                NavigationLink {
-                    OpenAppAllowlistEditor()
-                } label: {
-                    LabeledContent("Open without asking", value: allowlistSummary).font(.subheadline)
-                }
-                .accessibilityIdentifier("openAppAllowlist")
-            }
             if row.name == LocationTool().name, row.offered {
                 Toggle(isOn: $prefs.preciseLocation) {
                     VStack(alignment: .leading, spacing: 2) {
@@ -111,10 +103,7 @@ struct ToolsSection: View {
                        set: { on in if on { prefs.enabled.insert(name) } else { prefs.enabled.remove(name) }; engine.settingsToggled(name, on: on) })
     }
 
-    private var allowlistSummary: String {
-        let n = prefs.openAppSchemes.subtracting(["http"]).count
-        return n == 0 ? "always ask" : "\(n) scheme\(n == 1 ? "" : "s")"
-    }
+
 }
 
 /// One tool: toggle · `name` · copy · tags (default, asks first) · reason when the device cannot run it.

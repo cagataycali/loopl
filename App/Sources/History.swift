@@ -93,18 +93,50 @@ struct SavedConversation: Codable, Identifiable, Hashable {
     /// What `ConversationExport` needs: the transcript as agent messages. Each tool row becomes an
     /// assistant tool call + its result turn; rows without a result (interrupted) and notes are not learnable and are skipped.
     func exportThread() -> ConversationExport.Thread {
+        // Recordings are stored as marker lines. The model can echo those paths
+        // in text, tool arguments or results. They identify a local app container.
+        var localFiles: [String: String] = [:]
+        for item in items {
+            guard case .user(let text, _, let videos) = item else { continue }
+            for clip in AudioAttachmentMarker.split(text).clips where clip.path.hasPrefix("/") {
+                localFiles[clip.path] = "[recording]"
+                localFiles[clip.url.absoluteString] = "[recording]"
+            }
+            for video in videos ?? [] where video.path.hasPrefix("/") {
+                localFiles[video.path] = video.fileName
+                localFiles[video.url.absoluteString] = video.fileName
+            }
+        }
+        let paths = localFiles.keys.sorted { $0.count > $1.count }
+        func scrub(_ text: String) -> String {
+            paths.reduce(text) { $0.replacingOccurrences(of: $1, with: localFiles[$1]!) }
+        }
+        func argument(_ value: JSONValue) -> JSONValue {
+            switch value {
+            case .string(let text): .string(scrub(text))
+            case .array(let values): .array(values.map(argument))
+            case .object(let values): .object(values.mapValues(argument))
+            default: value
+            }
+        }
         var messages: [Message] = []
         for item in items {
             switch item {
             // Pictures go along (as the ≤ 512 px thumbnails History keeps) — ConversationExport writes them to images/<sha>.png
             // unless the person ticks "Remove pictures". Dropping them here made every shared dataset text-only (TRAIN-E2E-VISION).
-            case .user(let s, let images, let videos): messages.append(.user(s, images: images ?? [], videos: videos ?? []))
-            case .assistant(let s): messages.append(.assistant(s))
+            case .user(let s, let images, let videos):
+                let parts = AudioAttachmentMarker.split(s)
+                let text = parts.clips.isEmpty ? s : ([parts.text] + parts.clips.map { _ in "[recording]" })
+                    .filter { !$0.isEmpty }.joined(separator: "\n")
+                messages.append(.user(scrub(text), images: images ?? [], videos: videos ?? []))
+            case .assistant(let s): messages.append(.assistant(scrub(s)))
             case .tool(let name, let args, let result, let isError, let ms, _, _):
                 guard let result else { continue }
-                let use = ToolUse(name: name, input: args)
+                var input = args.mapValues(argument)
+                if name == "http" { input.removeValue(forKey: "headers") }
+                let use = ToolUse(name: name, input: input)
                 messages.append(.assistant(text: "", toolUses: [use]))
-                messages.append(.toolResults([ToolResult(toolUseId: use.toolUseId, name: name, status: isError ? .error : .success, content: result, durationMs: ms)]))
+                messages.append(.toolResults([ToolResult(toolUseId: use.toolUseId, name: name, status: isError ? .error : .success, content: scrub(result), durationMs: ms)]))
             case .note: continue
             }
         }

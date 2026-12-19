@@ -138,7 +138,7 @@ public enum NotesStore {
 /// method (reads low, writes medium, DELETE high); `ApprovalPolicy` decides
 /// which actually ask. Refused outright while offline mode is on. Responses are
 /// capped (`maxBytes` read, `maxChars` returned) so one page cannot flood the
-/// context. Redirects are followed by the system; only https (or http to the
+/// context. Redirects require a new request. Only https (or http to the
 /// loopback host, for tests) is allowed.
 public struct HttpTool: Tool {
     public let maxBytes: Int
@@ -229,9 +229,12 @@ public struct HttpTool: Tool {
         req.setValue("loopl/0.1 (iOS)", forHTTPHeaderField: "User-Agent")
         for (k, v) in r.headers { req.setValue(v, forHTTPHeaderField: k) }
         req.httpBody = r.body
-        let (data, resp) = try await NetworkPolicy.session.data(for: req)
+        let (data, resp) = try await Self.webSession.data(for: req, delegate: NetworkPolicy.NoRedirect())
         let http = resp as? HTTPURLResponse
         let code = http?.statusCode ?? 0
+        if (300...399).contains(code) {
+            throw ToolError("The website requested a redirect. A new destination needs a separate request.")
+        }
         let type = (http?.value(forHTTPHeaderField: "Content-Type") ?? "").split(separator: ";").first.map(String.init) ?? ""
         if code >= 400 {
             // A 4xx/5xx is a FAILED request as far as the model is concerned. Measured on Qwen3.5-0.8B: a 405
@@ -279,9 +282,27 @@ public struct HttpGetTool: Tool {
     }
 }
 
+private extension HttpTool {
+    // Never attach website cookies or cached account credentials to an agent request.
+    static let webSession: URLSession = {
+        let config = URLSessionConfiguration.ephemeral
+        config.httpCookieStorage = nil
+        config.urlCredentialStorage = nil
+        config.urlCache = nil
+        return URLSession(configuration: config)
+    }()
+
+}
+
 /// The single switch every network path consults. UserDefaults is
 /// thread-safe, so the pure tools can read it without hopping actors.
 public enum NetworkPolicy {
+    final class NoRedirect: NSObject, URLSessionTaskDelegate {
+        func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
+                        newRequest request: URLRequest, completionHandler: @escaping @Sendable (URLRequest?) -> Void) {
+            completionHandler(nil)
+        }
+    }
     public static let offlineKey = "loopl.offline"
     public static var isOffline: Bool { UserDefaults.standard.bool(forKey: offlineKey) }
     public static func setOffline(_ v: Bool) { UserDefaults.standard.set(v, forKey: offlineKey) }

@@ -80,8 +80,9 @@ final class HubShareUITests: XCTestCase {
         openShareSheet(app)
         app.buttons["hubshare.continue"].tap()
         // Token comes from the environment → the sheet verifies it and lands on the dataset step.
-        let push = app.buttons["hubshare.push"]
-        XCTAssertTrue(push.waitForExistence(timeout: 30), "dataset step after whoami")
+        let review = app.buttons["hubshare.review"]
+        XCTAssertTrue(review.waitForExistence(timeout: 30), "dataset step after whoami")
+        XCTAssertFalse(app.buttons["hubshare.push"].exists)
         // Always target the TEST dataset by name — never whatever the picker defaulted to.
         let picker = app.buttons["hubshare.repoPicker"].firstMatch
         if picker.waitForExistence(timeout: 3) {
@@ -98,6 +99,11 @@ final class HubShareUITests: XCTestCase {
         app.keyboards.buttons["Return"].firstMatch.exists ? app.keyboards.buttons["Return"].firstMatch.tap() : ()
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "/\(repoName)")).firstMatch.waitForExistence(timeout: 5), "repository line shows owner/\(repoName)")
         shot("06-dataset")
+        review.tap()
+        let push = app.buttons["hubshare.push"]
+        for _ in 0..<4 where !push.isHittable { app.swipeUp() }
+        XCTAssertTrue(push.isHittable)
+        shot("06-consent")
         push.tap()
         let shared = app.staticTexts["hubshare.shared"]
         XCTAssertTrue(shared.waitForExistence(timeout: 240), "push finished")

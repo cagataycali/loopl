@@ -128,6 +128,7 @@ Style
         // reads (file name, length, transcript) and `videos` lists {ref, duration, width, height, frames} — the
         // frames themselves are not a training signal until a video-QA dataset round decides their shape.
         var videoRefs: [JSONValue] = []
+        var videosAtLastAnswer = 0
         var toolCalls = 0, turns = 0
         var pending: [String: ToolUse] = [:]   // tool-call ids waiting for a result
 
@@ -176,6 +177,7 @@ Style
                     })
                     toolCalls += uses.count
                 } else if text.isEmpty { continue }     // reasoning-only or empty assistant turn
+                else { videosAtLastAnswer = videoRefs.count }
                 out.append(.object(obj))
                 turns += 1
             }
@@ -218,7 +220,7 @@ Style
             "gen": .object(gen),
         ]
         if !imageRefs.isEmpty { row["images"] = .array(imageRefs) }
-        if !videoRefs.isEmpty { row["videos"] = .array(videoRefs) }
+        if videosAtLastAnswer > 0 { row["videos"] = .array(Array(videoRefs.prefix(videosAtLastAnswer))) }
         return Record(id: id, json: .object(row), images: images, turns: turns, toolCalls: toolCalls)
     }
 
@@ -341,7 +343,7 @@ Style
     struct URLAnonymiser {
         var enabled: Bool
         private var map: [String: String] = [:]
-        private static let rx = try! NSRegularExpression(pattern: #"https?://[^\s"'<>()\[\]]+"#)
+        private static let rx = try! NSRegularExpression(pattern: #"https?://[^\s"'<>()\[\]]+"#, options: .caseInsensitive)
         init(enabled: Bool) { self.enabled = enabled }
         mutating func scrub(_ s: String) -> String {
             guard enabled, !s.isEmpty else { return s }

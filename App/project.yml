@@ -11,8 +11,8 @@ settings:
     DEVELOPMENT_TEAM: K6B7JDYLLL
     SWIFT_VERSION: '6.0'
     CODE_SIGN_STYLE: Automatic
-    CURRENT_PROJECT_VERSION: 43
-    MARKETING_VERSION: 0.1.0
+    CURRENT_PROJECT_VERSION: 44
+    MARKETING_VERSION: '1.0'
     SWIFT_STRICT_CONCURRENCY: complete
     # MLX + safetensors want the big address space; Metal only exists on device.
     IPHONEOS_DEPLOYMENT_TARGET: '18.0'
@@ -40,6 +40,8 @@ targets:
     - package: Loopl
       product: LooplRuntimes
     - package: Loopl
+      product: LooplMesh
+    - package: Loopl
       product: LooplUI
     - package: Loopl
       product: LooplAppleTools
@@ -65,20 +67,21 @@ targets:
         NSAppTransportSecurity:
           NSAllowsArbitraryLoads: false
         # Vision models: attach a photo or take one. Both stay on the device (the model runs here).
-        NSCameraUsageDescription: Take a photo to show the model. It never leaves this device.
+        NSBluetoothAlwaysUsageDescription: Let a device you approve ask your local model questions over Bluetooth while loopl is open. Nearby devices see a temporary name and ID.
+        NSCameraUsageDescription: Take a photo to show the model on this device. Sharing a chat with Hugging Face asks separately.
         NSPhotoLibraryAddUsageDescription: Save pictures the model produced to your library.
         # Composer audio input: a recording the model can `transcribe` on the device. The file stays with the thread.
-        NSMicrophoneUsageDescription: Record a message for the model to transcribe. Audio never leaves this device.
+        NSMicrophoneUsageDescription: Record audio to transcribe on this device. You choose whether to share a transcript.
         # calendar_events / calendar_create / reminders_due / reminders_create tools (off by default; asked just in time).
-        NSCalendarsFullAccessUsageDescription: Let the model read your calendar and add events you approve. Nothing leaves this device.
-        NSRemindersFullAccessUsageDescription: Let the model read your reminders and add ones you approve. Nothing leaves this device.
+        NSCalendarsFullAccessUsageDescription: Let the local model read your calendar and add events you approve.
+        NSRemindersFullAccessUsageDescription: Let the local model read your reminders and add ones you approve.
         # location tool (off by default): city-level by default, exact only when the model asks and you allow it.
-        NSLocationWhenInUseUsageDescription: Tell the model where you are when it asks — your city by default, exact position only when you allow it. Nothing leaves this device.
+        NSLocationWhenInUseUsageDescription: Give the local model your location when requested. You can choose approximate location.
         # contacts_search (off by default): read-only name lookup. photos_recent (off by default): Selected Photos is enough.
-        NSContactsUsageDescription: Let the model look up a name in your contacts when you ask. Nothing is changed or sent anywhere.
-        NSPhotoLibraryUsageDescription: Let the model see your newest photos when you ask — Selected Photos is enough. Nothing leaves this device.
+        NSContactsUsageDescription: Let the local model look up a name in your contacts when you ask.
+        NSPhotoLibraryUsageDescription: Let the local model see your newest photos when you ask. Selected Photos is enough.
         # music tool (on by default): play/pause/skip/volume need no permission; now_playing reads the title through the Media Library.
-        NSAppleMusicUsageDescription: Tell the model which song is playing when you ask. Nothing leaves this device.
+        NSAppleMusicUsageDescription: Tell the local model which song is playing when you ask.
         # open_app tool: schemes canOpenURL may answer for (UIApplication.open reports truthfully for any scheme).
         LSApplicationQueriesSchemes:
         - shortcuts

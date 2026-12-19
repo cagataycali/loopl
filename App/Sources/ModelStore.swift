@@ -227,6 +227,17 @@ public final class ModelStore {
     /// with no *.part sidecars left.
     public func refresh() {
         storage.resolveAll()
+        #if DEBUG
+        // A fixture library is independent of real weights already installed on the simulator.
+        if DesignFixture.models == "empty" || DesignFixture.models == "shelf" {
+            states = fixtureStates
+            diskUsed = fixtureStates.values.reduce(0) { total, state in
+                if case .downloaded(let bytes) = state { return total + bytes }
+                return total
+            }
+            return
+        }
+        #endif
         var used: Int64 = 0
         var counted: Set<URL> = []   // GGUF quants of one repo share a directory — count the bytes once
         for spec in catalog.models where spec.isDownloadable {

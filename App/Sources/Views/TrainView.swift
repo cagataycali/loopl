@@ -265,7 +265,7 @@ struct TrainView: View {
             title: "Start a training job on Hugging Face",
             method: "POST", url: "https://huggingface.co/api/jobs/\(user)",
             bodyPreview: "flavor \(plan.flavor.id) · timeout \(TrainingEstimate.duration(Double(plan.timeoutSeconds)))\nloopl_sft.py \(args)",
-            detail: "\(plan.estimate.sentence) Saved privately as \(plan.outputRepo(user: user)), with the iPhone version\(plan.skipGGUF ? "" : " and the Mac and PC version").",
+            detail: "Allow Hugging Face Jobs to train on the private dataset \(plan.dataset)? It can read the uploaded messages, tool data and any included images. Hugging Face receives the training script, settings and account token as a job secret. It bills your account and saves the model under \(plan.outputRepo(user: user)). \(plan.estimate.sentence)",
             risk: .high)
     }
 
@@ -451,7 +451,7 @@ struct TrainView: View {
         guard signedIn, !user.isEmpty else { return }
         loadingDatasets = true; defer { loadingDatasets = false }
         do {
-            let all = try await account.client().datasets(author: user)
+            let all = try await account.client().datasets(author: user).filter { $0.isPrivate && $0.author == user }
             // app shares (tag loopl-conversations) first and the only auto-pick; a curated set like loopl-train is never a default
             let mine = all.filter(\.isLooplShare) + all.filter { !$0.isLooplShare }
             withAnimation(LooplDesign.Motion.faded(LooplDesign.Motion.spring, reduceMotion)) { datasets = mine }
@@ -496,7 +496,7 @@ struct TrainView: View {
         let s = TrainingSession(plan: plan, user: user, client: account.client(), script: script)
         session = s
         LooplDesign.success()
-        Task { _ = try? await s.launch() }
+        Task { _ = try? await s.launch(requirePrivateRepos: true) }
     }
 
     private func addToModels(_ repo: String) async {

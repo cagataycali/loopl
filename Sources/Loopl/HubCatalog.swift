@@ -233,7 +233,7 @@ public struct HubCatalog: Sendable {
             if !names.isDisjoint(with: visionProcessorFiles) { return true }
             // The Hub listed the files and none is an image processor: a vision model_type is then the base
             // architecture's name, not a tower (loopl-*-4bit, qwen3_5 text-only exports).
-            if names.contains("config.json") || names.contains { $0.hasSuffix(".safetensors") } { return false }
+            if names.contains("config.json") || names.contains(where: { $0.hasSuffix(".safetensors") }) { return false }
         }
         if !t.isEmpty, visionModelTypes.contains(t) { return true }
         let name = r.split(separator: "/").last.map(String.init) ?? r

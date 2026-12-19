@@ -5,7 +5,7 @@ import Loopl
 /// "Share to Hugging Face": selected conversations → one loopl-train shard → the person's PRIVATE dataset repo.
 /// Owns the review state (redaction, preview, counts), the account step (token → whoami), the repo choice
 /// (existing dataset or a new private one) and the push (create → README → commit), with one honest state
-/// machine the sheet renders. Nothing leaves the device until `push()`.
+/// machine the sheet renders. Verification and dataset discovery never include conversation content.
 @MainActor @Observable
 final class HubShare {
     enum Stage: Equatable {
@@ -18,7 +18,7 @@ final class HubShare {
     }
 
     let conversations: [SavedConversation]
-    var redaction = ConversationExport.Redaction()
+    var redaction = ConversationExport.Redaction(stripImages: true, stripToolResults: true, anonymiseURLs: true)
     var stage: Stage = .review
     var whoami: HFHubClient.WhoAmI?
     var tokenDraft = ""
@@ -99,14 +99,18 @@ final class HubShare {
         }
     }
 
-    func signOut() { try? account.clear(); whoami = nil; datasets = []; stage = .account }
+    func signOut() {
+        try? account.clear()
+        pending = nil; chosenRepo = nil; whoami = nil; datasets = []; stage = .account
+    }
 
     // MARK: Repo
 
     func loadDatasets() async {
         guard let who = whoami else { return }
         do {
-            datasets = try await account.client(transport: transport).datasets(author: who.name).filter { $0.isPrivate }
+            datasets = try await account.client(transport: transport).datasets(author: who.name)
+                .filter { $0.isPrivate && $0.author == who.name }
             if chosenRepo == nil, let mine = datasets.first(where: \.isLooplShare) { chosenRepo = mine.id }
         } catch { datasets = [] }
     }
@@ -131,17 +135,43 @@ final class HubShare {
 
     // MARK: Push
 
-    func push() async {
-        guard let repo = targetRepo else { error = "pick a dataset name"; return }
+    /// One approval covers a frozen payload and destination, even when the sheet
+    /// or the active account changes while the confirmation is in front.
+    struct Upload: Identifiable {
+        let id = UUID()
+        let repo: String
+        let owner: String
+        let create: Bool
+        let redaction: ConversationExport.Redaction
+        let shard: ConversationExport.Shard
+    }
+    private(set) var pending: Upload?
+
+    func reviewUpload() {
+        guard stage == .repo, let repo = targetRepo, let owner = whoami?.name,
+              account.username == owner else { error = "Check your Hugging Face account first."; return }
         let shard = self.shard
-        guard !shard.records.isEmpty else { error = "nothing to share — every selected conversation was skipped"; return }
+        guard !shard.records.isEmpty else { error = "No finished conversations to share."; return }
+        pending = Upload(repo: repo, owner: owner, create: createsNewRepo, redaction: redaction, shard: shard)
+    }
+
+    func cancelUpload() { pending = nil }
+
+    func approveUpload(_ id: UUID) async {
+        guard let upload = pending, upload.id == id, stage == .repo else { return }
+        pending = nil
+        guard targetRepo == upload.repo, upload.owner == account.username,
+              upload.redaction == redaction, upload.create == createsNewRepo else {
+            error = "The upload changed. Review it again."
+            return
+        }
+        let repo = upload.repo, shard = upload.shard
         error = nil
         let hub = account.client(transport: transport)
         do {
-            if createsNewRepo {
+            if upload.create {
                 stage = .pushing("Creating private dataset \(repo)…")
-                do { _ = try await hub.createRepo(name: Self.slug(repoName), type: .dataset, isPrivate: true) }
-                catch HFHubError.conflict { /* already there — fine, we append */ }
+                _ = try await hub.createRepo(name: Self.slug(repoName), type: .dataset, isPrivate: true)
             }
             stage = .pushing("Preparing \(shard.records.count) conversation\(shard.records.count == 1 ? "" : "s")…")
             var files: [HFHubClient.FileOp] = [.init(path: shard.path, text: shard.jsonl)]
@@ -165,6 +195,8 @@ final class HubShare {
                 }
             }
             #endif
+            stage = .pushing("Checking dataset privacy…")
+            try await hub.requirePrivateDataset(repo, ownedBy: upload.owner)
             stage = .pushing("Uploading \(ByteSize.label(Int64(shard.byteCount)))…")
             let result = try await hub.commit(repo: repo, type: .dataset, summary: "loopl \(appVersion): share \(shard.records.count) conversation\(shard.records.count == 1 ? "" : "s")",
                                               description: "Pushed from the loopl app (Share to Hugging Face). Redaction: images \(redaction.stripImages ? "stripped" : "kept"), tool results \(redaction.stripToolResults ? "stripped" : "kept"), URLs \(redaction.anonymiseURLs ? "anonymised" : "kept").",

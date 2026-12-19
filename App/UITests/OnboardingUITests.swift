@@ -180,9 +180,12 @@ final class OnboardingUITests: XCTestCase {
         XCTAssertTrue(card.waitForExistence(timeout: 10))
         let approve = card.buttons["Approve"].firstMatch
         XCTAssertTrue(approve.waitForExistence(timeout: 3))
+        XCTAssertTrue(app.staticTexts["Practice only. Nothing will be sent."].firstMatch.exists)
+        let row = app.descendants(matching: .any)["tool-row-http"]
+        XCTAssertFalse(row.waitForExistence(timeout: 4), "The preview must wait for a choice")
+        XCTAssertTrue(approve.exists)
         approve.tap()
         // By identifier: #140 changed the row's label from "tool http" to "Web request, finished".
-        let row = app.descendants(matching: .any)["tool-row-http"]
         XCTAssertTrue(row.waitForExistence(timeout: 5), "the http tool row follows the approval")
     }
 

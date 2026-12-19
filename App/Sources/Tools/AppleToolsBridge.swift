@@ -14,8 +14,6 @@ import LooplAppleTools
 public final class AppleToolPrefs {
     public static let shared = AppleToolPrefs()
     public var enabled: Set<String> { didSet { UserDefaults.standard.set(Array(enabled), forKey: "loopl.appleTools") } }
-    /// open_app schemes that skip the approval card — observable mirror of `OpenAppTool.allowedSchemes` (the tool reads UserDefaults).
-    public var openAppSchemes: Set<String> { didSet { OpenAppTool.allowedSchemes = Array(openAppSchemes) } }
     /// location: exact position instead of ~1 km — the PERSON's switch (a 0.8B set a `precise` argument true 9/9 times, so the model has none).
     public var preciseLocation: Bool { didSet { LocationTool.precise = preciseLocation } }
     /// Tools this install has already seen — a tool added in an update starts ON even when a saved list exists.
@@ -37,7 +35,6 @@ public final class AppleToolPrefs {
         d.set(Array(Self.laterDefaultOn).sorted(), forKey: Self.flippedOnKey)
         set.formIntersection(names)                // removed tools (apple_intelligence) drop out of the saved list
         enabled = set
-        openAppSchemes = Set(OpenAppTool.allowedSchemes)
         preciseLocation = LocationTool.precise
         d.set(Array(names).sorted(), forKey: Self.seenKey)
     }
@@ -47,60 +44,44 @@ public final class AppleToolPrefs {
     }
 }
 
-/// Settings › open_app › Open without asking: the URL schemes the model may open
-/// with no approval card. Known schemes are toggles; anything else can be typed.
-struct OpenAppAllowlistEditor: View {
-    @Bindable var prefs = AppleToolPrefs.shared
-    @State private var custom = ""
-    private var allowed: Set<String> {
-        get { prefs.openAppSchemes }
-        nonmutating set { prefs.openAppSchemes = newValue }
-    }
-    private var known: [String] { OpenAppTool.knownSchemes.filter { $0 != "http" } }
-    private var extras: [String] { allowed.subtracting(known).subtracting(["http"]).sorted() }
-    var body: some View {
-        Form {
-            Section {
-                ForEach(known, id: \.self) { scheme in
-                    Toggle(isOn: binding(scheme)) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(OpenAppTool.appName(for: scheme))
-                            Text(scheme == "https" ? "https:// links" : OpenAppTool.schemeLabel(scheme)).font(.caption.monospaced()).foregroundStyle(.secondary)
-                        }
-                    }
-                    .tint(LooplDesign.accent)
+/// The app always asks before handing data to a website or another app.
+/// SDK clients can still choose their own approval policy. Old "Never" and
+/// scheme exceptions do not carry over to this app's per-request consent.
+struct AppApprovalPolicy: HookProvider {
+    func registerHooks(_ registry: HookRegistry) {
+        registry.addCallback(BeforeToolCallEvent.self) { event in
+            let input = event.toolUse.input
+            if let tool = event.selectedTool as? HttpTool {
+                guard let request = try? HttpTool.parse(input, maxTimeout: tool.maxTimeout),
+                      var approval = tool.requiresApproval(for: input), let host = request.url.host else {
+                    event.cancelTool = "Invalid web request"
+                    return
                 }
-            } header: { Text("Open without asking") } footer: {
-                Text("Schemes switched on open immediately when the model asks. Everything else shows an approval card with the full URL first. Settings › Network › Ask before set to Never skips the card for all of them.")
-            }
-            Section("Other schemes") {
-                ForEach(extras, id: \.self) { s in
-                    Text(OpenAppTool.schemeLabel(s)).font(.body.monospaced())
-                        .swipeActions { Button("Remove", role: .destructive) { var a = allowed; a.remove(s); allowed = a } }
+                approval.risk = max(.medium, approval.risk)
+                approval.bodyPreview = request.body.map { String(decoding: $0, as: UTF8.self) }
+                let fields = request.body == nil ? "the URL and headers" : "the URL, headers and body"
+                let action = request.method == "DELETE" ? " This request can delete data." : ""
+                approval.detail = "Send \(fields) below to \(host)? The site also sees your IP address.\(action)"
+                event.approval = approval
+            } else if event.selectedTool is OpenAppTool {
+                guard let request = try? OpenAppTool.parse(input) else {
+                    event.cancelTool = "Invalid app link"
+                    return
                 }
-                HStack {
-                    TextField("scheme, e.g. things", text: $custom)
-                        .textInputAutocapitalization(.never).autocorrectionDisabled()
-                        .onSubmit(addCustom)
-                    Button("Add", action: addCustom).disabled(custom.trimmingCharacters(in: .whitespaces).isEmpty)
+                let app = OpenAppTool.appName(for: request.scheme)
+                let target = request.url.host.flatMap { $0.isEmpty ? nil : $0 }
+                let recipient = ["http", "https"].contains(request.scheme) ? target ?? app : app
+                var detail = "Open \(recipient) and share the full link below, including its parameters?"
+                if let fallback = request.fallback {
+                    detail += "\nIf opening fails, send this link to \(fallback.host ?? fallback.scheme ?? "the fallback app") instead?\n\(fallback.absoluteString)"
                 }
+                event.approval = ApprovalRequest(toolName: "open_app", title: "Open \(recipient)", method: "OPEN",
+                                                 url: request.url.absoluteString, detail: detail, risk: .medium, input: input)
+            } else if event.selectedTool is LocationTool, !NetworkPolicy.isOffline {
+                event.approval = ApprovalRequest(toolName: "location", title: "Look up your city with Apple",
+                                                 detail: "Allow Apple’s geocoding service to use your approximate coordinates to find a place name? The local model also receives the location allowed in Settings.",
+                                                 risk: .medium)
             }
         }
-        .navigationTitle("open_app")
-        .navigationBarTitleDisplayMode(.inline)
-    }
-    private func binding(_ scheme: String) -> Binding<Bool> {
-        Binding(get: { allowed.contains(scheme) }, set: { on in
-            var a = allowed
-            if on { a.insert(scheme); if scheme == "https" { a.insert("http") } }
-            else { a.remove(scheme); if scheme == "https" { a.remove("http") } }
-            allowed = a
-        })
-    }
-    private func addCustom() {
-        let s = custom.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-            .replacingOccurrences(of: "://", with: "").replacingOccurrences(of: ":", with: "")
-        guard !s.isEmpty, s.first!.isLetter, s.allSatisfy({ $0.isLetter || $0.isNumber || $0 == "-" || $0 == "." || $0 == "+" }) else { return }
-        var a = allowed; a.insert(s); allowed = a; custom = ""
     }
 }

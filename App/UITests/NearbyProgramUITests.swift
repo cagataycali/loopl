@@ -1,0 +1,81 @@
+import XCTest
+
+@MainActor
+final class NearbyProgramUITests: XCTestCase {
+    private func capture(_ name: String) {
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        shot.lifetime = .keepAlways
+        shot.name = name
+        add(shot)
+    }
+
+    private func tap(_ id: String, in app: XCUIApplication, timeout: TimeInterval = 10,
+                     file: StaticString = #filePath, line: UInt = #line) throws {
+        let button = app.buttons[id].firstMatch
+        guard button.waitForExistence(timeout: timeout) else {
+            capture("missing-" + id)
+            XCTFail("Can't find \(id)", file: file, line: line)
+            throw CancellationError()
+        }
+        for _ in 0..<4 where !button.isHittable { app.swipeUp() }
+        let enabled = XCTNSPredicateExpectation(predicate: NSPredicate(format: "enabled == true"), object: button)
+        guard XCTWaiter.wait(for: [enabled], timeout: timeout) == .completed, button.isHittable else {
+            capture("blocked-" + id)
+            XCTFail("\(id) isn't tappable", file: file, line: line)
+            throw CancellationError()
+        }
+        button.tap()
+    }
+
+    func testNeedALocalModel() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["--design-fixture", "offline", "--design-models", "empty", "--design-tab", "models"]
+        app.launch()
+        try tap("mesh-host", in: app, timeout: 25)
+        XCTAssertTrue(app.buttons["mesh-choose"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["mesh-start"].exists)
+        capture("mesh-choose")
+        try tap("mesh-choose", in: app)
+        XCTAssertTrue(app.buttons["mesh-host"].waitForExistence(timeout: 5))
+    }
+
+    /// Seed the catalog's Qwen3 0.6B Q4_K_M file in Application Support/models/unsloth--Qwen3-0.6B-GGUF.
+    /// The actual model must be present. No design fixture, Internet, Bluetooth permission or second phone.
+    func testDemoWithDownloadedModel() throws {
+        guard ProcessInfo.processInfo.environment["LOOPL_GGUF_SEEDED"] == "1" else {
+            throw XCTSkip("Set TEST_RUNNER_LOOPL_GGUF_SEEDED=1 after installing the public model file.")
+        }
+        let app = XCUIApplication()
+        app.launchArguments = ["-loopl.offline", "YES", "-loopl.onboarded", "YES",
+                               "-loopl.lastModel", "qwen3-0.6b-q4_k_m", "--design-tab", "models"]
+        app.launch()
+        try tap("mesh-host", in: app, timeout: 25)
+        XCTAssertTrue(app.buttons["mesh-demo"].waitForExistence(timeout: 25))
+        capture("mesh-ready")
+        try tap("mesh-demo", in: app)
+        XCTAssertTrue(app.staticTexts["mesh-phrase"].waitForExistence(timeout: 5))
+        capture("mesh-invite")
+        try tap("mesh-demo-invite", in: app)
+        XCTAssertTrue(app.buttons["mesh-allow"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["mesh-demo-ask"].exists)
+        XCTAssertFalse(app.staticTexts["mesh-phrase"].exists)
+        capture("mesh-allow")
+        try tap("mesh-allow", in: app)
+        try tap("mesh-demo-ask", in: app)
+        let delivered = app.buttons["Ask again"].firstMatch
+        let complete = app.descendants(matching: .any).matching(identifier: "mesh-activity").firstMatch
+        let ready = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS 'Answer delivered'"), object: complete)
+        XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 90), .completed)
+        XCTAssertTrue(delivered.exists || app.buttons["mesh-demo-ask"].label == "Ask again")
+        let answer = app.descendants(matching: .any).matching(identifier: "mesh-demo-answer").firstMatch
+        XCTAssertTrue(answer.waitForExistence(timeout: 4))
+        XCTAssertGreaterThan(app.frame.intersection(answer.frame).height, 12, "The answer is visible without a swipe")
+        XCTAssertFalse(answer.frame.intersects(app.buttons["mesh-demo-ask"].frame), "The controls leave room for the text")
+        capture("mesh-answer")
+        try tap("mesh-stop", in: app)
+        try tap("mesh-host", in: app)
+        XCTAssertTrue(app.buttons["mesh-start"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["mesh-stop"].exists)
+        XCTAssertFalse(app.descendants(matching: .any).matching(identifier: "mesh-demo-answer").firstMatch.exists)
+    }
+}

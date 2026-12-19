@@ -14,6 +14,7 @@ struct HubBrowseView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @State private var query = ""
+    @State private var submitted = ""
     @State private var kind: HubCatalog.Kind = .mlx
     @State private var hits: [HubCatalog.Hit] = []
     @State private var loading = false
@@ -65,6 +66,12 @@ struct HubBrowseView: View {
                     }
                     .accessibilityIdentifier("hub-open-repo")
                 }
+            } else if query != submitted {
+                Section {
+                    Button("Search Hugging Face") { search() }
+                } footer: {
+                    Text("Search sends these words to Hugging Face. Leave out personal details.")
+                }
             }
 
             if settings.offline {
@@ -74,12 +81,14 @@ struct HubBrowseView: View {
                 }
             }
 
-            if loading && hits.isEmpty {
+            if query != submitted {
+                EmptyView()
+            } else if loading && hits.isEmpty {
                 Section { ForEach(0..<6, id: \.self) { _ in SkeletonRow() } }
             } else if let error, hits.isEmpty {
                 Section {
                     ContentUnavailableView { Label("Nothing to show", systemImage: LooplDesign.iconWarning) } description: { Text(error) } actions: {
-                        Button("Try again") { search(immediate: true) }
+                        Button("Try again") { search() }
                     }
                 }
             } else if hits.isEmpty, typedRepoId == nil {
@@ -113,10 +122,14 @@ struct HubBrowseView: View {
         .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search models or paste a repo id")
         .autocorrectionDisabled()
         .textInputAutocapitalization(.never)
-        .onSubmit(of: .search) { search(immediate: true) }
-        .onChange(of: query) { _, _ in search() }
-        .onChange(of: kind) { _, _ in search(immediate: true) }
-        .task { if hits.isEmpty { search(immediate: true) } }
+        .onSubmit(of: .search) { search() }
+        .onChange(of: query) { if query.isEmpty { search() } }
+        .onChange(of: kind) {
+            if query == submitted { search() }
+            else { searchTask?.cancel(); hits = []; submitted = ""; loading = false }
+        }
+        .task { if hits.isEmpty && query.isEmpty { search() } }
+        .onDisappear { searchTask?.cancel() }
         .sheet(item: $selected) { hit in
             HubRepoSheet(repoId: hit.id, hint: hit, engine: engine, store: store, settings: settings) { dismiss() }
                 // iOS 18 zoom: the details grow out of the tapped row and shrink back into it.
@@ -133,12 +146,12 @@ struct HubBrowseView: View {
         store.catalog.models.contains { $0.repo == hit.id && (store.states[$0.id]?.isDownloaded ?? false) }
     }
 
-    private func search(immediate: Bool = false) {
+    private func search() {
         searchTask?.cancel()
+        submitted = query
         let q = query.trimmingCharacters(in: .whitespacesAndNewlines), k = kind
         if typedRepoId != nil { hits = []; loading = false; return }
         searchTask = Task {
-            if !immediate { try? await Task.sleep(nanoseconds: 350_000_000) }   // debounce typing
             if Task.isCancelled { return }
             loading = true; error = nil
             do {
