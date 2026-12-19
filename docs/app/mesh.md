@@ -7,7 +7,7 @@ hide:
 
 # Share on Mesh
 
-Suppose you’re at a festival. The mobile network is busy, your friend needs help writing a message in another language, and only your phone has a model downloaded. **Share on Mesh** lets your friend ask that model over Bluetooth. Their phone displays the answer as yours writes it. Neither phone needs an internet connection during the session.
+Your friends are at a festival and the mobile network is busy. One friend wants to turn a few meeting details into a message for the group. Only your phone has a model downloaded. **Share on Mesh** lets your friend ask that model over Bluetooth. Their phone displays the answer as yours writes it. Neither phone needs an internet connection during the session.
 
 You’ll need **loopl 1.0 (build 44) or later**. For the two-device version, your friend also needs [Mesh with Programs](https://cagataycali.github.io/bluetooth-messaging/docs/programs.html).
 
@@ -44,16 +44,18 @@ The host always approves the guest separately. Each new session creates a fresh 
 
 ## What to ask
 
-Try “Write a short message in Spanish asking everyone to meet at the blue tent at 6 pm.”
+Try “Write a short message asking everyone to meet at the blue tent at 6 pm.” Read the reply and check the time and place before sharing it.
 
 To use a note, send these two messages in the program.
 
 1. **Send note** — “Picnic at the blue tent at 6 pm. Bring sandwiches.”
 2. **Ask** — “Turn my note into a short invitation. Include the place, time and what to bring.”
 
-The note applies to one question. Sending a second note before you ask replaces the first. Questions start fresh, so include anything the model should know.
+The note applies to one question. Sending a second note before you ask replaces the first. Questions start fresh, so include anything the model should know. For example, send “Our train leaves from Gate 8 at 9 am” as a new note and ask “What time and gate does my note say?”
 
 With a compatible vision model, Mesh can send a small camera photo with a question. For example, ask what a sign says. Text models only accept text. This program doesn’t accept live audio. Check important details in generated answers.
+
+Small models can miss details, repeat a line or leave a translation in the original language. If an answer looks wrong, try a shorter question or ask the host to use a more capable model. The guest can’t use the host’s translation tools.
 
 On models listed at one billion parameters or less, loopl uses the most likely next token for guest questions. This helps small models keep details like meeting times consistent. Your personal chat settings stay the same.
 

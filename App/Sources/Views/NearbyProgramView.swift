@@ -343,6 +343,7 @@ private struct NearbyProgramView: View {
         case .sending: ("Waiting for delivery…", "paperplane")
         case .delivered: ("Answer delivered", "checkmark.circle.fill")
         case .unconfirmed: ("Delivery unconfirmed", "exclamationmark.circle")
+        case .repetition: ("Stopped a repeating answer. Try rephrasing the question.", "exclamationmark.circle")
         case .failed: ("Couldn’t answer. Try a shorter question.", "exclamationmark.circle")
         }
     }

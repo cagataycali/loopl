@@ -67,7 +67,7 @@ enum ProgramPacket {
         }
     }
 
-    enum Failure: String, Error { case busy, loop, photo, tooLong = "too long", failed }
+    enum Failure: String, Error { case busy, loop, photo, tooLong = "too long", failed, repetition }
 
     private struct Reply: Encodable {
         let v = 1

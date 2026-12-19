@@ -16,6 +16,37 @@ struct LocalAnswer: Sendable {
     You have no tools, internet access, personal information or previous conversation.
     """
 
+    /// A small model can print the same list item until it fills its context.
+    /// Keep the check local to a guest turn. A few repeats, blank lines and
+    /// decorative separators are common in ordinary Markdown.
+    struct AnswerLines {
+        private var pending = ""
+        private var last = ""
+        private var copies = 0
+
+        mutating func append(_ text: String) throws {
+            var rest = text[...]
+            while let newline = rest.firstIndex(where: \.isNewline) {
+                pending.append(contentsOf: rest[..<newline])
+                try finishLine()
+                rest = rest[rest.index(after: newline)...]
+            }
+            pending.append(contentsOf: rest)
+        }
+
+        mutating func finishLine() throws {
+            let line = pending.trimmingCharacters(in: .whitespacesAndNewlines)
+            pending = ""
+            guard !line.isEmpty else { return }
+            copies = line == last ? copies + 1 : 1
+            last = line
+            if copies >= 8, copies * line.utf8.count >= 192,
+               line.contains(where: { $0.isLetter || $0.isNumber }) {
+                throw ProgramPacket.Failure.repetition
+            }
+        }
+    }
+
     func run(_ request: ProgramPacket.Request, note: String?,
              update: @Sendable (String) async -> Void) async throws -> String {
         guard !gate.isBusy else { throw ProgramPacket.Failure.busy }
@@ -35,6 +66,7 @@ struct LocalAnswer: Sendable {
         try Task.checkCancellation()
 
         var assembler = StreamAssembler()
+        var lines = AnswerLines()
         var displayed = "", block = "", finished = false
         // On tiny models, sampling can change names and times even in a
         // one-sentence rewrite. Keep the owner's personal settings intact.
@@ -49,13 +81,21 @@ struct LocalAnswer: Sendable {
             case .contentBlockStart(.toolUse), .contentBlockDelta(.toolUse):
                 throw ProgramPacket.Failure.failed
             case .messageStop: finished = true
-            case .contentBlockStop: block = ""
+            case .contentBlockStop:
+                try lines.finishLine()
+                block = ""
             default: break
             }
             for part in assembler.feed(event) {
                 switch part {
-                case .text(let delta): block += delta
-                case .textReplace(let replacement): block = replacement
+                case .text(let delta):
+                    block += delta
+                    try lines.append(delta)
+                case .textReplace(let replacement):
+                    // A cumulative snapshot supersedes this block's earlier text.
+                    block = replacement
+                    lines = AnswerLines()
+                    try lines.append(replacement)
                 default: continue // Exclude reasoning, metrics and raw model events.
                 }
                 let complete = assembler.message.text
@@ -68,6 +108,7 @@ struct LocalAnswer: Sendable {
             }
         }
         try Task.checkCancellation()
+        try lines.finishLine()
         let result = assembler.finish()
         let answer = result.message.text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard finished, result.stopReason == .endTurn || result.stopReason == .stopSequence,

@@ -20,7 +20,7 @@ public final class NearbyProgram {
         case idle, starting, inviting, confirming(Guest), hosting(Guest), ended(End)
     }
     public enum Activity: Equatable, Sendable {
-        case ready, noteReceived, thinking(photo: Bool), streaming, sending, delivered, unconfirmed, failed
+        case ready, noteReceived, thinking(photo: Bool), streaming, sending, delivered, unconfirmed, failed, repetition
     }
 
     public private(set) var phase: Phase = .idle
@@ -383,8 +383,10 @@ public final class NearbyProgram {
             currentFinal = transfer
             activity = .sending
         } catch {
-            activity = .failed
-            sendFailure(error as? ProgramPacket.Failure ?? .failed, id: id, to: peer, via: radio)
+            let failure = error as? ProgramPacket.Failure ?? .failed
+            activity = failure == .repetition ? .repetition : .failed
+            // Keep the reason on the host. All released clients understand "failed".
+            sendFailure(failure == .repetition ? .failed : failure, id: id, to: peer, via: radio)
         }
     }
 

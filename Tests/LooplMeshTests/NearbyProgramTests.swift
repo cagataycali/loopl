@@ -20,6 +20,8 @@ private actor TestModel: Model {
         let guest: GenerationParams.Guest?
     }
     private(set) var calls: [Input] = []
+    private(set) var cancelledRepeat = false
+    private func stoppedRepeating() { cancelledRepeat = true }
 
     init(vision: Bool = false) { kind = vision ? .mlx : .gguf; loadedModelId = "demo" }
     func load(_ spec: ModelSpec, from directory: URL?, progress: @Sendable @escaping (Double) -> Void) async throws {}
@@ -40,6 +42,30 @@ private actor TestModel: Model {
                 continuation.yield(.contentBlockStop)
                 let command = messages.first?.text
                 if command == "hang" { try? await Task.sleep(for: .seconds(60)) }
+                if command == "repeat" {
+                    continuation.yield(.contentBlockStart(.text))
+                    for _ in 0..<100 {
+                        continuation.yield(.contentBlockDelta(.text("- **Bilgi:** ")))
+                        continuation.yield(.contentBlockDelta(.text("– colon, separator\n")))
+                        do { try await Task.sleep(for: .milliseconds(30)) }
+                        catch { await stoppedRepeating(); return }
+                    }
+                    continuation.yield(.contentBlockStop)
+                    continuation.yield(.messageStop(.endTurn))
+                    continuation.finish()
+                    return
+                }
+                if command == "correct" {
+                    continuation.yield(.contentBlockStart(.text))
+                    for i in 1...12 {
+                        continuation.yield(.contentBlockDelta(.textReplace("Here is the time and place.\nDraft \(i)")))
+                    }
+                    continuation.yield(.contentBlockDelta(.textReplace("Meet at Gate 8.")))
+                    continuation.yield(.contentBlockStop)
+                    continuation.yield(.messageStop(.endTurn))
+                    continuation.finish()
+                    return
+                }
                 if command == "tool" {
                     continuation.yield(.contentBlockStart(.toolUse(toolUseId: "id", name: "secret")))
                     continuation.yield(.contentBlockDelta(.toolUse(input: "INTERNAL")))
@@ -308,6 +334,45 @@ final class NearbyProgramTests: XCTestCase {
 }
 
 extension NearbyProgramTests {
+    func testRepeatedAnswerStopsTheProducerAndLeavesTheGuestFreeToAskAgain() async throws {
+        let net = try Network(), model = TestModel()
+        defer { net.close() }
+        try await net.connect(model)
+        try await net.pair()
+        try net.send("repeat", id: 83)
+        try await net.wait { net.replies.last?.type == "error" && !net.gate.isBusy }
+        XCTAssertEqual(net.program.activity, .repetition)
+        XCTAssertEqual(net.replies.last?.text, "failed")
+        XCTAssertEqual(net.program.delivered, 0)
+        XCTAssertFalse(net.replies.contains { $0.type == "answer" })
+        XCTAssertLessThan(net.program.previews, 16)
+        for _ in 0..<100 {
+            if await model.cancelledRepeat { break }
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        let stopped = await model.cancelledRepeat
+        XCTAssertTrue(stopped)
+        try net.send("correct", id: 84)
+        try await net.wait { net.program.delivered == 1 && net.replies.last?.type == "answer" }
+        XCTAssertEqual(net.replies.last?.text, "Meet at Gate 8.")
+        XCTAssertEqual(net.replies.last?.id, "0000000000000054")
+    }
+
+    func testRepeatedLinesIgnoreFormattingAndHandleSplitAndRevisedText() throws {
+        var lines = LocalAnswer.AnswerLines()
+        try lines.append(String(repeating: "--------------------------------\n", count: 50))
+        try lines.append(String(repeating: "OK\n", count: 10))
+        let line = "- **Bilgi:** – colon, separator"
+        try lines.append(String(repeating: line + "\r\n\n", count: 7))
+        try lines.append("A different line\n")
+        try lines.append(String(repeating: line + "\n", count: 7))
+        try lines.append("  - **Bil")
+        try lines.append("gi:** – colon, separator  ")
+        XCTAssertThrowsError(try lines.finishLine()) { error in
+            XCTAssertEqual(error as? ProgramPacket.Failure, .repetition)
+        }
+    }
+
     func testBusyCancellationAndSessionIsolation() async throws {
         let net = try Network(), model = TestModel()
         defer { net.close() }
