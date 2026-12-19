@@ -37,6 +37,12 @@ Your conversations → your private dataset → one GPU job → a model that is 
 5. **Job** — the app commits `train/loopl_sft.py` into your dataset repo and launches it with `uv run`. The script trains, merges, scores on held-out conversations, pushes `<you>/<name>` (weights), `-4bit` (MLX, for the phone) and `-GGUF` — all private.
 6. **Result** — eval loss before → after, how often the tuned model picked the right tool, and *Add to Models*. The repos also appear under Models › Mine.
 
+## Before you share a trained model
+
+Keep the output repositories private if the source conversations were private. The training job can save excerpts of questions, expected answers and generated replies in its evaluation reports. Review the scorecard and training summary before sharing files or changing who can see a repository.
+
+For [Share on Mesh](mesh.md), a guest gets only the model’s replies. They can’t open your dataset or evaluation reports. A model may still repeat details it learned from a private conversation. To avoid that risk, open a public model before inviting a guest.
+
 ## Keep going — rounds and epochs
 
 A tuned model is a base too. Two controls on the How-it-trains card make training a thing you *keep doing* rather than do once:
