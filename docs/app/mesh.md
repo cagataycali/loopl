@@ -11,6 +11,8 @@ Suppose you’re at a festival. The mobile network is busy, your friend needs he
 
 You’ll need **loopl 1.0 (build 44) or later**. For the two-device version, your friend also needs [Mesh with Programs](https://cagataycali.github.io/bluetooth-messaging/docs/programs.html).
 
+**Choose a model you can share.** A model you trained on your own conversations may repeat details from them. If those chats were private, choose a public model such as **loopl 0.8B** instead.
+
 ## Try it on one phone
 
 1. Open **Models** in loopl. Download and open a local model such as **loopl 0.8B**.

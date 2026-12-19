@@ -185,7 +185,12 @@ private struct NearbyProgramView: View {
         case .confirming(let guest):
             heading("Allow this guest?", host.isDemo ? "This is a local test connection." : "They sent your phrase. Compare the full ID on their Mesh device.")
             identity(guest.name, address: guest.address, caption: "Names can be the same. Only allow a device you recognize.")
-            detail("lock.shield", "For this session", "This guest can send \(input). Replies go only to \(guest.name). Your chats and tools stay private.")
+            if host.isDemo {
+                detail("lock.shield", "For this session", "This guest can send \(input). Replies go only to \(guest.name). Your chats and tools stay private.")
+            } else {
+                detail("lock.shield", "Share \(engine.loadedModel?.displayName ?? "this model")",
+                       "This guest can send \(input) and save replies. They can’t open your chats, files or tools.")
+            }
         case .hosting(let guest):
             hosting(guest)
         }
@@ -320,6 +325,13 @@ private struct NearbyProgramView: View {
             case .inviting where host.isDemo && !showCode:
                 primary("Send phrase as guest", "mesh-demo-invite") { host.demoStep() }.disabled(!host.demoReady)
             case .confirming(let guest):
+                if !host.isDemo {
+                    Text("A model can repeat details from its training. If you trained it on private chats, choose another model.")
+                        .font(.footnote).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .multilineTextAlignment(.center)
+                        .accessibilityIdentifier("mesh-training-reminder")
+                }
                 primary(host.isDemo ? "Allow demo guest" : "Allow this device", "mesh-allow") {
                     host.allow(guest)
                     LooplDesign.success()

@@ -29,6 +29,8 @@ You can choose to share information through specific features. You can decline a
 
 The approved guest sends questions, optional notes and, for compatible models, small photos. The host processes them locally and returns generated answers. Mesh encrypts this content between the endpoints. Relays carry traffic and may observe routing information. Guests do not get access to the host’s conversations, tools, saved notes or accounts. Guest requests are kept out of loopl History. A note is replaced by a new note or used with the next question. Stopping the session clears session state. A guest may keep received answers on their own device.
 
+Training can affect what a model says. Even though the guest can’t open your chats, a model trained on personal conversations may repeat details from them. Choose a public model if your training data is private.
+
 Tap **Stop sharing** or leave the app to withdraw access. Sessions expire after ten idle minutes or one hour. The single-device demo uses an in-memory connection and does not use the Bluetooth radio.
 
 ## Hugging Face
