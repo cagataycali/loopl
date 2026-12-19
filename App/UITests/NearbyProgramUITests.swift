@@ -39,6 +39,33 @@ final class NearbyProgramUITests: XCTestCase {
         XCTAssertTrue(app.buttons["mesh-host"].waitForExistence(timeout: 5))
     }
 
+    func testLeavingTheAppInvalidatesTheInvitationAtLargeText() throws {
+        guard ProcessInfo.processInfo.environment["LOOPL_GGUF_SEEDED"] == "1" else {
+            throw XCTSkip("Requires the downloaded Qwen3 model.")
+        }
+        let app = XCUIApplication()
+        app.launchArguments = ["-loopl.offline", "YES", "-loopl.onboarded", "YES",
+                               "-loopl.lastModel", "qwen3-0.6b-q4_k_m", "--design-tab", "models",
+                               "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXL"]
+        app.launch()
+        try tap("mesh-host", in: app, timeout: 25)
+        try tap("mesh-demo", in: app, timeout: 30)
+        let phrase = app.staticTexts["mesh-phrase"].firstMatch
+        XCTAssertTrue(phrase.waitForExistence(timeout: 5))
+        let first = phrase.label
+        capture("mesh-accessible")
+        XCUIDevice.shared.press(.home)
+        XCTAssertTrue(app.wait(for: .runningBackground, timeout: 10) || app.state == .runningBackgroundSuspended)
+        app.activate()
+        XCTAssertTrue(app.buttons["mesh-start"].waitForExistence(timeout: 10))
+        XCTAssertFalse(phrase.exists)
+        XCTAssertFalse(app.buttons["mesh-allow"].exists)
+        try tap("mesh-demo", in: app)
+        XCTAssertTrue(phrase.waitForExistence(timeout: 5))
+        XCTAssertFalse(first.isEmpty)
+        try tap("mesh-stop", in: app)
+    }
+
     /// Seed the catalog's Qwen3 0.6B Q4_K_M file in Application Support/models/unsloth--Qwen3-0.6B-GGUF.
     /// The actual model must be present. No design fixture, Internet, Bluetooth permission or second phone.
     func testDemoWithDownloadedModel() throws {
