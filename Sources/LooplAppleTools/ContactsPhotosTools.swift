@@ -177,7 +177,16 @@ public enum PhotosStore {
 
 #if canImport(Photos) && !os(watchOS)
 struct PHPhotosSource: PhotosSource {
+    static func imageOptions(startedOffline: Bool) -> PHImageRequestOptions {
+        let options = PHImageRequestOptions()
+        options.isNetworkAccessAllowed = !startedOffline && !NetworkPolicy.isOffline
+        options.deliveryMode = .highQualityFormat
+        options.isSynchronous = false
+        return options
+    }
+
     func recent(count: Int, on day: Date?) async throws -> [PhotoItem] {
+        let startedOffline = NetworkPolicy.isOffline
         var status = PHPhotoLibrary.authorizationStatus(for: .readWrite)
         if status == .notDetermined { status = await PHPhotoLibrary.requestAuthorization(for: .readWrite) }
         switch status {
@@ -196,9 +205,10 @@ struct PHPhotosSource: PhotosSource {
         let assets = PHAsset.fetchAssets(with: opts)
         var out: [PhotoItem] = []
         for i in 0..<assets.count {
+            try Task.checkCancellation()
             let asset = assets.object(at: i)
             let data: Data? = await withCheckedContinuation { c in
-                let o = PHImageRequestOptions(); o.isNetworkAccessAllowed = true; o.deliveryMode = .highQualityFormat; o.isSynchronous = false
+                let o = Self.imageOptions(startedOffline: startedOffline)
                 PHImageManager.default().requestImageDataAndOrientation(for: asset, options: o) { d, _, _, _ in c.resume(returning: d) }
             }
             guard let data, let cg = try? ImageCodec.cgImage(ImageBlock(data: data, mime: "image/jpeg")),
@@ -218,7 +228,7 @@ public struct PhotosRecentTool: AppleTool {
         "count": ToolSchema.number("How many, newest first (default 1, max 4)"),
         "date": ToolSchema.string("Only photos from this day, yyyy-MM-dd (optional)"),
     ])
-    public static let onDeviceCopy = "Hands the model your newest photos (or one day's) when it asks. Works with Selected Photos access. Nothing leaves the device."
+    public static let onDeviceCopy = "Shows recent photos to the local model. Works with Selected Photos access. Photos can download originals from iCloud unless Offline mode is on."
     public static var defaultOn: Bool { false }
     public static let maxCount = 4
 

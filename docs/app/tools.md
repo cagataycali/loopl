@@ -45,7 +45,7 @@ Tools you need now and then stay **off** until you switch them on in **Settings 
 | `calendar_events` · `calendar_create` | what is on your calendar for the coming days; adding an event asks first (EventKit) |
 | `reminders_due` · `reminders_create` | open reminders due today or soon; adding one asks first |
 | `contacts_search` | a name → phone numbers and emails, read-only; the model chains it into `open_app` with `tel:` / `sms:` / `mailto:` |
-| `photos_recent` | your newest photos, or one day's, handed to the model as pictures — *Selected Photos* access is enough, so you decide which pictures loopl may ever see |
+| `photos_recent` | Your newest photos or pictures from one day. *Selected Photos* lets you choose which pictures loopl can see. Apple Photos can download originals from iCloud. In Offline mode this tool requests local photos only. |
 
 Reads and creates are separate tools on purpose: with one tool carrying both verbs a 0.8B model turned "what did I copy?" into a write 4 times in 6. The create tools' descriptions carry today's date, so "tomorrow at 12:30" becomes a real timestamp without a second tool call.
 

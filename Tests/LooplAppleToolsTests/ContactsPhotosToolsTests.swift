@@ -1,6 +1,9 @@
 import XCTest
 import Loopl
 @testable import LooplAppleTools
+#if canImport(Photos) && !os(watchOS)
+import Photos
+#endif
 
 /// contacts_search / photos_recent against the fixture sources: parsing, rendering, images on the result, off by default.
 final class ContactsPhotosToolsTests: XCTestCase {
@@ -26,6 +29,18 @@ final class ContactsPhotosToolsTests: XCTestCase {
         XCTAssertThrowsError(try ContactsSearchTool.parse([:]))
         XCTAssertThrowsError(try ContactsSearchTool.parse(["name": .string("  ")]))
     }
+
+    #if canImport(Photos) && !os(watchOS)
+    func testOfflinePhotoRequestsNeverDownloadCloudOriginals() {
+        let previous = NetworkPolicy.isOffline
+        defer { NetworkPolicy.setOffline(previous) }
+        NetworkPolicy.setOffline(true)
+        XCTAssertFalse(PHPhotosSource.imageOptions(startedOffline: false).isNetworkAccessAllowed)
+        NetworkPolicy.setOffline(false)
+        XCTAssertFalse(PHPhotosSource.imageOptions(startedOffline: true).isNetworkAccessAllowed)
+        XCTAssertTrue(PHPhotosSource.imageOptions(startedOffline: false).isNetworkAccessAllowed)
+    }
+    #endif
 
     func testPhotosRecentAttachesImages() async throws {
         let out = try await PhotosRecentTool().callOutput([:])
