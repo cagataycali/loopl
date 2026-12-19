@@ -25,6 +25,7 @@ extension XCUIElement {
 /// not deletable, and a real "Move to this iPhone" that copies, verifies and
 /// relabels the row. Screenshots are also written to `TEST_RUNNER_SHOTS_DIR`
 /// when set (how the audit's hosted shots were produced).
+@MainActor
 final class StorageUITests: XCTestCase {
     private let drive = "/tmp/loopl-sim-drive-\(UUID().uuidString)"
 
@@ -39,7 +40,10 @@ final class StorageUITests: XCTestCase {
 
     private func launch(tab: String) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = ["--design-fixture", "empty", "--design-tab", tab, "--storage-fixture", drive]
+        // Tools remembers its disclosure state across launches. An earlier
+        // test can leave more than twelve screens of switches above Storage.
+        app.launchArguments = ["--design-fixture", "empty", "--design-tab", tab, "--storage-fixture", drive,
+                               "-loopl.settings.toolsExpanded", "NO"]
         app.launch()
         return app
     }

@@ -12,6 +12,7 @@ import XCTest
 /// `TEST_RUNNER_INSETS_BEFORE=1` launches the app with `--design-no-clearance`,
 /// which reproduces the pre-fix geometry — that is how the before/after pairs in
 /// the audit's shots/ were captured from one build.
+@MainActor
 final class InsetsUITests: XCTestCase {
     /// Pre-fix capture mode: measure and screenshot, never fail. Set by the two
     /// `*WithoutClearance` capture tests (not by an environment variable, so a
@@ -29,7 +30,9 @@ final class InsetsUITests: XCTestCase {
 
     private func launch(tab: String, dynamicTypeXL: Bool = false) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = ["--design-fixture", "empty", "--design-tab", tab]
+        // Start from the same Settings height even after a Tools test.
+        app.launchArguments = ["--design-fixture", "empty", "--design-tab", tab,
+                               "-loopl.settings.toolsExpanded", "NO"]
         if before { app.launchArguments.append("--design-no-clearance") }
         if dynamicTypeXL {
             app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"]
