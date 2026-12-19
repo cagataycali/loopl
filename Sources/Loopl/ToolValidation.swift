@@ -53,7 +53,7 @@ public enum ToolValidation {
         for use in toolUses {
             // 1. the name.
             if let problem = nameProblem(use.name) {
-                log.debug("rejected tool call \(use.name, privacy: .public) \(JSONValue.object(use.input).compact, privacy: .public): \(problem, privacy: .public)")
+                log.debug("Rejected a tool call with an invalid name.")
                 results.append(.error(use, "Error: \(problem)"))
                 continue
             }
@@ -71,7 +71,7 @@ public enum ToolValidation {
                 fixed.input = input
                 valid.append(fixed)
             case .invalid(let complaint):
-                log.debug("rejected tool call \(use.name, privacy: .public) \(JSONValue.object(use.input).compact, privacy: .public): \(complaint, privacy: .public)")
+                log.debug("Rejected a tool call with invalid arguments.")
                 results.append(.error(use, "Error: \(complaint)\n\(ToolResult.retryHint)"))
             }
         }

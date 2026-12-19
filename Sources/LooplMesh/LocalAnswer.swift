@@ -39,7 +39,7 @@ struct LocalAnswer: Sendable {
         // On tiny models, sampling can change names and times even in a
         // one-sentence rewrite. Keep the owner's personal settings intact.
         let small = spec.paramsB > 0 && spec.paramsB <= 1
-        let stream = GenerationParams.$requestTemperature.withValue(small ? 0 : nil) {
+        let stream = GenerationParams.$guest.withValue(small ? .deterministic : .standard) {
             model.stream(messages, toolSpecs: [], systemPrompt: Self.prompt)
         }
         for try await event in stream {

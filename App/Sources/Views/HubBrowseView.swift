@@ -476,13 +476,13 @@ struct HubRepoSheet: View {
         let row = store.add(spec)
         let alreadyHere = store.states[row.id]?.isDownloaded == true
         if !alreadyHere, let why = store.download(row), !why.isSilent {
-            hubLog.error("Download tap refused in sheet for \(row.id, privacy: .public): \(why.message, privacy: .public)")
+            hubLog.error("Download tap refused in sheet.")
             withAnimation(LooplDesign.Motion.faded(LooplDesign.Motion.snappy, reduceMotion)) { refusal = why }
             LooplDesign.haptic(2)
             return
         }
         refusal = nil
-        hubLog.info("Download tap accepted in sheet for \(row.id, privacy: .public) (downloaded=\(alreadyHere))")
+        hubLog.info("Download tap accepted in sheet (downloaded=\(alreadyHere))")
         dismiss()
         didStart()
         Task { await engine.select(row) }

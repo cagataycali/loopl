@@ -70,7 +70,7 @@ public final class ModelStore {
         if localVision[spec.id] != has {
             localVision[spec.id] = has
             if (spec.vision ?? false) != has {
-                log.info("\(spec.id, privacy: .public): config.json says vision=\(has) — row said \(spec.vision ?? false); following the files")
+                log.info("config.json says vision=\(has) — row said \(spec.vision ?? false); following the files")
             }
             if let data = try? JSONEncoder().encode(localVision) { try? data.write(to: Self.visionFile, options: .atomic) }
         }
@@ -213,7 +213,7 @@ public final class ModelStore {
         guard spec.runtime == .mlx, let dir = localDirectory(spec) else { return [] }
         let dl = HFDownloader(token: HFAccount.shared.provider)
         let changed = try await dl.repairSmallFiles(repo: spec.repo, revision: spec.revision ?? "main", in: dir)
-        log.info("repair \(spec.id, privacy: .public): \(changed.isEmpty ? "all small files current" : changed.joined(separator: ", "), privacy: .public)")
+        log.info("Model repair updated \(changed.count) files.")
         storage.diagnostics.log("\(spec.id): repaired small files \(changed)")
         refresh()
         return changed
@@ -381,16 +381,14 @@ public final class ModelStore {
     /// where the user is looking — a tap on Download must never do nothing.
     @discardableResult
     public func download(_ spec: ModelSpec, to volume: String?? = nil) -> DownloadRefusal? {
-        let (target, chosen, refusal) = resolveTarget(spec, to: volume)
+        let (target, _, refusal) = resolveTarget(spec, to: volume)
         if let refusal {
             if !refusal.isSilent { states[spec.id] = .failed(refusal.message); storage.diagnostics.log("\(spec.id): download refused — \(refusal.message)") }
-            let volumesDesc = storage.volumes.map { "\($0.name):" + ($0.connected ? "connected free=\($0.free)" : "away") }.joined(separator: ",")
-            let tokenState = HFAccount.shared.token == nil ? "nil" : "set"
-            log.error("download refused for \(spec.id, privacy: .public) (\(spec.repo, privacy: .public)) → \(String(describing: refusal), privacy: .public); target=\(self.storage.name(of: chosen), privacy: .public) internalFree=\(self.storage.internalFree) volumes=[\(volumesDesc, privacy: .public)] token=\(tokenState, privacy: .public)")
+            log.error("Model download refused.")
             return refusal
         }
         guard let target else { return nil }
-        log.info("download start \(spec.id, privacy: .public) (\(spec.repo, privacy: .public)) → \(self.storage.name(of: chosen), privacy: .public) \(target.url.path, privacy: .public) size=\(spec.sizeBytes)")
+        log.info("Model download started.")
         storage.set(location: target.location, for: spec.id)
         states[spec.id] = .downloading(done: 0, total: spec.sizeBytes, filesDone: 0, files: 0)
         let dir = target.url
@@ -423,9 +421,9 @@ public final class ModelStore {
     private func finish(_ spec: ModelSpec, error: String? = nil) {
         tasks[spec.id] = nil
         refresh()
-        if let error { states[spec.id] = .failed(error); log.error("download failed \(spec.id, privacy: .public): \(error, privacy: .public)") }
+        if let error { states[spec.id] = .failed(error); log.error("Model download failed.") }
         else {
-            log.info("download finished \(spec.id, privacy: .public) → \(String(describing: self.states[spec.id]), privacy: .public)")
+            log.info("Model download finished.")
             if states[spec.id]?.isDownloaded == true { noteInstalledVersion(spec) }
         }
     }

@@ -21,11 +21,14 @@ public enum RuntimeKind: String, Sendable, Codable, CaseIterable, Identifiable {
 public struct GenerationParams: Sendable, Hashable, Codable {
     // Copy a per-call choice into a generation snapshot. Never mutate an
     // already loaded model's settings while another caller is queued.
-    @TaskLocal package static var requestTemperature: Float?
+    // A guest is always isolated from personal debugging traces, including
+    // when a larger checkpoint uses the owner's normal sampling settings.
+    package enum Guest: Sendable { case standard, deterministic }
+    @TaskLocal package static var guest: Guest?
     package var forRequest: Self {
-        guard let value = Self.requestTemperature else { return self }
+        guard Self.guest == .deterministic else { return self }
         var result = self
-        result.temperature = value
+        result.temperature = 0
         return result
     }
 

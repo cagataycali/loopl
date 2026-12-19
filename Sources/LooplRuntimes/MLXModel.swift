@@ -41,7 +41,7 @@ struct TransformersTokenizerLoader: MLXLMCommon.TokenizerLoader {
         // maps to — instead of failing the load with "Qwen3_5Tokenizer is not supported" (owner, 2026-10-06).
         let audit = TokenizerFiles.audit(directory)
         if audit.unknownClass {
-            tokenizerLog.notice("tokenizer_class \(audit.tokenizerClass ?? "?", privacy: .public) is unknown to swift-transformers — loading \(directory.lastPathComponent, privacy: .public) with the BPE fallback")
+            tokenizerLog.notice("Unknown tokenizer class. Loading with the BPE fallback.")
         }
         return TransformersTokenizerBridge(upstream: try await AutoTokenizer.from(modelFolder: directory, strict: false))
     }
@@ -77,7 +77,7 @@ public actor MLXModel: Model {
     public init() {}
     public func updateConfig(_ params: GenerationParams) { self.params = params }
 
-    /// Observe every generation: the prompt exactly as the model saw it (template applied, special tokens
+    /// Observe personal generations only: the prompt exactly as the model saw it (template applied, special tokens
     /// kept) and the raw decoded text before any tool-call parsing. For audits and self-tests; `nil` = off.
     public func setTrace(_ observer: (@Sendable (GenerationTrace) -> Void)?) { trace = observer }
 
@@ -115,7 +115,7 @@ public actor MLXModel: Model {
 
     private func snapshot() -> (ModelContainer, ModelSpec, GenerationParams, Bool, (@Sendable (GenerationTrace) -> Void)?)? {
         guard let container, let spec else { return nil }
-        return (container, spec, params.forRequest, isVLM, trace)
+        return (container, spec, params.forRequest, isVLM, GenerationParams.guest == nil ? trace : nil)
     }
 
     /// `Model.stream`: prompt → MLX decode → `StreamEvent`s. Tool-call

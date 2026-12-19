@@ -12,7 +12,13 @@ private actor TestModel: Model {
     nonisolated let kind: RuntimeKind
     let loadedModelId: String?
     var params = GenerationParams()
-    struct Input: Sendable { let messages: [Message]; let toolCount: Int; let prompt: String?; let temperature: Float }
+    struct Input: Sendable {
+        let messages: [Message]
+        let toolCount: Int
+        let prompt: String?
+        let temperature: Float
+        let guest: GenerationParams.Guest?
+    }
     private(set) var calls: [Input] = []
 
     init(vision: Bool = false) { kind = vision ? .mlx : .gguf; loadedModelId = "demo" }
@@ -27,7 +33,7 @@ private actor TestModel: Model {
             let work = Task {
                 let settings = await params.forRequest
                 await record(Input(messages: messages, toolCount: toolSpecs.count, prompt: systemPrompt,
-                                   temperature: settings.temperature))
+                                   temperature: settings.temperature, guest: GenerationParams.guest))
                 continuation.yield(.messageStart(role: .assistant))
                 continuation.yield(.contentBlockStart(.reasoning))
                 continuation.yield(.contentBlockDelta(.reasoning("HIDDEN")))
@@ -209,7 +215,9 @@ final class NearbyProgramTests: XCTestCase {
     func testNotesAndFinalOnlyClients() async throws {
         let net = try Network(), model = TestModel()
         defer { net.close() }
-        try await net.connect(model)
+        let spec = ModelSpec(id: "demo", name: "Larger model", repo: "local/large", runtime: model.kind,
+                             family: .hermes, paramsB: 4, sizeBytes: 1, ctxNominal: 4096, ctxUsable8GB: 4096, minRAMGB: 3)
+        try await net.connect(model, spec: spec)
         try await net.pair()
         try net.send("Today is sunny", id: 1, type: "tell")
         try await net.wait { net.program.activity == .noteReceived }
@@ -220,6 +228,8 @@ final class NearbyProgramTests: XCTestCase {
         let calls = await model.calls
         XCTAssertEqual(calls.first?.messages.first?.text, "My note:\nToday is sunny\n\nMy question:\nHow is the weather?")
         XCTAssertEqual(calls.last?.messages, [.user("Hello again")])
+        XCTAssertTrue(calls.allSatisfy { $0.guest == .standard && $0.temperature == GenerationParams().temperature })
+        XCTAssertNil(GenerationParams.guest)
         XCTAssertEqual(net.replies.map(\.type), ["answer", "answer"])
         XCTAssertTrue(net.frames.isEmpty)
     }
@@ -348,9 +358,10 @@ extension NearbyProgramTests {
         let calls = await model.calls
         XCTAssertEqual(calls.first?.messages.first?.text, NearbyProgram.sample)
         XCTAssertEqual(calls.first?.temperature, 0)
+        XCTAssertEqual(calls.first?.guest, .deterministic)
         let settings = await model.params
         XCTAssertEqual(settings, GenerationParams())
-        XCTAssertNil(GenerationParams.requestTemperature)
+        XCTAssertNil(GenerationParams.guest)
         host.stop()
         XCTAssertFalse(host.isDemo)
         XCTAssertNil(host.verificationCode)
@@ -399,6 +410,9 @@ extension NearbyProgramTests {
                              family: .hermes, paramsB: 0.8, sizeBytes: 650_000_000, ctxNominal: 32768, ctxUsable8GB: 8192,
                              minRAMGB: 3, chatTemplateKwargs: ["enable_thinking": .bool(false)], vision: true)
         try await model.load(spec, from: URL(fileURLWithPath: path)) { _ in }
+        #if canImport(MLXLLM) && canImport(MLXLMCommon) && !targetEnvironment(simulator)
+        await model.setTrace { _ in XCTFail("Guest generation reached the personal trace observer.") }
+        #endif
         let net = try Network()
         defer { net.close() }
         try await net.connect(model, spec: spec)
