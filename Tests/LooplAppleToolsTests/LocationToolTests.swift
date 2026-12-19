@@ -15,6 +15,22 @@ final class LocationToolTests: XCTestCase {
         XCTAssertFalse(out.contains("altitude")); XCTAssertFalse(out.contains("accuracy"))
     }
 
+    func testListingToolsDoesNotRequestALocationAndDenialReachesTheCaller() async throws {
+        struct Denied: LocationSource {
+            func current(precise: Bool) async throws -> Place { throw ToolError("location access is off") }
+        }
+        let availability = await MainActor.run { AppleTools.availability(of: "location") }
+        XCTAssertTrue(availability.available)
+        XCTAssertTrue(src.requests.isEmpty)
+        LocationStore.use(Denied())
+        do {
+            _ = try await Task.detached { try await LocationTool().call([:]) }.value
+            XCTFail("A denial cannot return a location")
+        } catch let denial as ToolError {
+            XCTAssertTrue(denial.localizedDescription.contains("location access is off"))
+        }
+    }
+
     func testPreciseIsTheUsersSettingNotTheModels() async throws {
         // Measured: a 0.8B passed precise:true 9/9 — so the argument is ignored and Settings decides.
         var out = try await LocationTool().call(["precise": .bool(true)])

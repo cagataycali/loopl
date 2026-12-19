@@ -46,9 +46,8 @@ public enum LocationStore {
     private static let lock = NSLock()
     public static func use(_ source: (any LocationSource)?) { lock.lock(); override = source; lock.unlock() }
     public static var isFixture: Bool { lock.lock(); defer { lock.unlock() }; return override != nil }
-    static var current: any LocationSource {
-        lock.lock(); defer { lock.unlock() }
-        if let o = override { return o }
+    @MainActor static var current: any LocationSource {
+        if let source = lock.withLock({ override }) { return source }
         #if canImport(CoreLocation)
         return CoreLocationSource.shared
         #else
@@ -72,17 +71,17 @@ public enum LocationStore {
 /// (`authTimeout` 60 s for the dialog, `fixTimeout` 10 s for a fix), the waits observe task cancellation, and the
 /// errors say what to do.
 final class CoreLocationSource: NSObject, LocationSource, CLLocationManagerDelegate, @unchecked Sendable {
-    static let shared = CoreLocationSource()
+    @MainActor static let shared = CoreLocationSource(manager: CLLocationManager())
     static let authTimeout: TimeInterval = 60
     static let fixTimeout: TimeInterval = 10
-    private var manager: CLLocationManager!
+    private let manager: CLLocationManager
     private let lock = NSLock()
     private var waiters: [ResumeOnce<CLLocation>] = []
     private var authWaiters: [ResumeOnce<CLAuthorizationStatus>] = []
-    private override init() {
+    @MainActor private init(manager: CLLocationManager) {
+        self.manager = manager
         super.init()
-        let make = { [self] in let m = CLLocationManager(); m.delegate = self; self.manager = m }
-        if Thread.isMainThread { make() } else { DispatchQueue.main.sync(execute: make) }
+        manager.delegate = self
     }
 
     func current(precise: Bool) async throws -> Place {
@@ -190,11 +189,13 @@ public struct LocationTool: AppleTool {
     }
 
     public static func availability() -> ToolAvailability {
-        if LocationStore.isFixture { return .ok }
         #if canImport(CoreLocation) && (os(iOS) || os(macOS) || os(watchOS))
-        return CLLocationManager.locationServicesEnabled() ? .ok : .no("Location Services are off in Settings › Privacy")
+        // Called on the main thread at launch and from Settings. The synchronous
+        // system-wide query can block both. Ask Core Location only when the user
+        // uses the tool. A device-wide denial also arrives as .denied there.
+        return .ok
         #else
-        return .no("Needs Location Services")
+        return LocationStore.isFixture ? .ok : .no("Needs Location Services")
         #endif
     }
 
