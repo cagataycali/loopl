@@ -41,6 +41,25 @@ final class NearbyProgramUITests: XCTestCase {
         XCTAssertTrue(app.buttons["mesh-host"].waitForExistence(timeout: 5))
     }
 
+    func testPreparingAModelDoesNotAskForAnotherOne() throws {
+        for (state, action) in [("opening", "Opening"), ("downloading", "Downloading"), ("repairing", "Repairing")] {
+            let app = XCUIApplication()
+            app.launchArguments = ["--design-fixture", state, "--design-tab", "models"]
+            app.launch()
+            try tap("mesh-host", in: app, timeout: 25)
+            let progress = app.descendants(matching: .any).matching(identifier: "mesh-preparing").firstMatch
+            XCTAssertTrue(progress.waitForExistence(timeout: 8))
+            XCTAssertTrue(progress.label.contains(action))
+            XCTAssertTrue(progress.label.contains("Qwen3"))
+            XCTAssertFalse(app.buttons["mesh-choose"].exists)
+            XCTAssertFalse(app.buttons["mesh-start"].exists)
+            XCTAssertFalse(app.buttons["mesh-demo"].exists)
+            XCTAssertTrue(app.buttons["Done"].isHittable)
+            capture("mesh-" + state)
+            app.terminate()
+        }
+    }
+
     func testLeavingTheAppInvalidatesTheInvitationAtLargeText() throws {
         guard ProcessInfo.processInfo.environment["LOOPL_GGUF_SEEDED"] == "1" else {
             throw XCTSkip("Requires the downloaded Qwen3 model.")
@@ -112,6 +131,7 @@ final class NearbyProgramUITests: XCTestCase {
         XCTAssertTrue(app.buttons["mesh-allow"].waitForExistence(timeout: 5))
         XCTAssertFalse(code.exists)
         XCTAssertFalse(app.buttons["mesh-show-code"].exists)
+        XCTAssertFalse(app.buttons["mesh-scan-guest"].exists)
         XCTAssertFalse(app.buttons["mesh-demo-ask"].exists)
         XCTAssertFalse(app.staticTexts["mesh-phrase"].exists)
         capture("mesh-allow")

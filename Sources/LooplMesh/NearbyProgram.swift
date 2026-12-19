@@ -122,6 +122,14 @@ public final class NearbyProgram {
         }
     }
 
+    /// Compare the full Mesh profile code with this pending guest. This is a
+    /// local check only. A match never grants permission or starts a model call.
+    public func matchesGuestCode(_ code: String, for guest: Guest) -> Bool {
+        guard !isDemo, case .confirming(guest) = phase, radio?.localID == guest.session,
+              ContinuousClock.now < deadline else { return false }
+        return code.utf8.elementsEqual(("btm:" + guest.peer.hex).utf8)
+    }
+
     /// Approval is bound to the exact device and invitation on the screen.
     public func allow(_ guest: Guest) {
         guard case .confirming(guest) = phase, let radio, radio.localID == guest.session else { return }

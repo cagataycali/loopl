@@ -50,7 +50,7 @@
 	<key>NSCalendarsFullAccessUsageDescription</key>
 	<string>Let the local model read your calendar and add events you approve.</string>
 	<key>NSCameraUsageDescription</key>
-	<string>Take a photo to show the model on this device. Sharing a chat with Hugging Face asks separately.</string>
+	<string>Take a photo or video for a local chat, or check a guest’s Mesh code on this device. Sharing a chat with Hugging Face asks separately.</string>
 	<key>NSContactsUsageDescription</key>
 	<string>Let the local model look up a name in your contacts when you ask.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>

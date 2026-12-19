@@ -132,7 +132,9 @@ private final class Network {
 
     func pair() async throws {
         XCTAssertTrue(announcements.isEmpty)
-        try phone.send(text: program.phrase, to: hostID)
+        let invitation = program.phrase
+        XCTAssertFalse(invitation.isEmpty)
+        try phone.send(text: invitation, to: hostID)
         try await wait { if case .confirming = self.program.phase { return true }; return false }
         guard case .confirming(let g) = program.phase else { return XCTFail("No confirmation") }
         XCTAssertEqual(g.address, phone.localID.grouped)
@@ -141,6 +143,9 @@ private final class Network {
         try await wait { !self.announcements.isEmpty }
         XCTAssertFalse(announcements[0].contains("private"))
         XCTAssertTrue(announcements[0].contains(program.name))
+        XCTAssertTrue(announcements[0].contains("Runs offline"))
+        XCTAssertTrue(program.phrase.isEmpty)
+        XCTAssertFalse(announcements[0].contains(invitation))
         XCTAssertLessThanOrEqual(announcements[0].utf8.count, 320)
     }
 
@@ -176,6 +181,34 @@ private final class Network {
 
 @MainActor
 final class NearbyProgramTests: XCTestCase {
+    func testGuestCodeComparesTheWholePendingIdentityWithoutGrantingAccess() async throws {
+        let net = try Network(), model = TestModel()
+        defer { net.close() }
+        try await net.connect(model)
+        let invitation = net.program.phrase
+        try net.phone.send(text: invitation, to: net.hostID)
+        try await net.wait { if case .confirming = net.program.phase { return true }; return false }
+        guard case .confirming(let guest) = net.program.phase else { return XCTFail() }
+        let expected = "btm:" + net.phone.localID.hex
+        let different = String(expected.dropLast()) + (expected.last == "f" ? "0" : "f")
+        for code in [invitation, "btm:" + net.hostID.hex, "btm:" + net.stranger.localID.hex,
+                     different, "btm:" + net.phone.localID.short, expected + "\n", expected + "?share", ""] {
+            XCTAssertFalse(net.program.matchesGuestCode(code, for: guest))
+        }
+        XCTAssertTrue(net.program.matchesGuestCode(expected, for: guest))
+        try net.send("before approval", id: 100)
+        try await Task.sleep(for: .milliseconds(220))
+        XCTAssertEqual(net.program.phase, .confirming(guest))
+        XCTAssertTrue(net.announcements.isEmpty)
+        let calls = await model.calls
+        XCTAssertTrue(calls.isEmpty)
+        net.program.allow(guest)
+        try await net.wait { !net.announcements.isEmpty }
+        XCTAssertFalse(net.program.matchesGuestCode(expected, for: guest))
+        net.program.stop()
+        XCTAssertFalse(net.program.matchesGuestCode(expected, for: guest))
+    }
+
     func testInviteOnlyThroughTwoRelays() async throws {
         let net = try Network(), model = TestModel()
         defer { net.close() }
@@ -295,6 +328,7 @@ extension NearbyProgramTests {
         XCTAssertEqual(net.program.phase, .inviting)
         try net.phone.send(text: net.program.phrase, to: net.hostID)
         try await net.wait { if case .confirming = net.program.phase { return true }; return false }
+        XCTAssertFalse(net.program.matchesGuestCode("btm:" + net.phone.localID.hex, for: oldGuest))
         net.program.allow(oldGuest)
         guard case .confirming = net.program.phase else { return XCTFail("Old approval carried over") }
     }
@@ -314,6 +348,23 @@ extension NearbyProgramTests {
         XCTAssertEqual(calls.count, 1)
         XCTAssertTrue(net.frames.isEmpty)
         XCTAssertTrue(net.replies.allSatisfy { $0.type == "error" })
+    }
+
+    func testGuestCheckAfterInvitationTimeoutCannotApprove() async throws {
+        let net = try Network(), model = TestModel()
+        defer { net.close() }
+        net.program.inviteLifetime = .seconds(3)
+        try await net.connect(model)
+        try net.phone.send(text: net.program.phrase, to: net.hostID)
+        try await net.wait { if case .confirming = net.program.phase { return true }; return false }
+        guard case .confirming(let guest) = net.program.phase else { return XCTFail() }
+        let code = "btm:" + net.phone.localID.hex
+        XCTAssertTrue(net.program.matchesGuestCode(code, for: guest))
+        try await net.wait { net.program.phase == .ended(.expired) }
+        XCTAssertFalse(net.program.matchesGuestCode(code, for: guest))
+        net.program.allow(guest)
+        XCTAssertTrue(net.announcements.isEmpty)
+        XCTAssertEqual(net.program.phase, .ended(.expired))
     }
 
     func testExpiryAndGenerationDeadline() async throws {
@@ -371,6 +422,7 @@ extension NearbyProgramTests {
         try await net.wait { if case .confirming = host.phase { return true }; return false }
         guard case .confirming(let guest) = host.phase else { return XCTFail() }
         XCTAssertNil(host.verificationCode)
+        XCTAssertFalse(host.matchesGuestCode("btm:" + guest.address.replacingOccurrences(of: " ", with: ""), for: guest))
         host.allow(guest)
         try await net.wait { host.demoReady }
         host.demoStep()

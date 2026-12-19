@@ -193,6 +193,10 @@ enum DesignFixture {
             }
         case "downloading":
             engine.readiness = .downloading(spec, done: 162_000_000, total: spec.sizeBytes)
+        case "opening":
+            engine.readiness = .loading(spec, progress: 0.42)
+        case "repairing":
+            engine.readiness = .repairing(spec)
         case "nomodel":
             // The chat with no model running (a failed load, a skipped onboarding): the empty state must lead somewhere.
             engine.readiness = .failed(spec, "\(spec.displayName) needs 4.1 GB of free memory; this iPhone has 3.2 GB right now.")

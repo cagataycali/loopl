@@ -41,6 +41,9 @@ private struct NearbyProgramView: View {
     @State private var awake = false
     @State private var changedTimer = false
     @State private var showCode = false
+    private enum GuestCheck { case manual, matched, mismatch, unavailable }
+    @State private var guestCheck = GuestCheck.manual
+    @State private var scanningGuest = false
 
     var body: some View {
         NavigationStack {
@@ -59,7 +62,7 @@ private struct NearbyProgramView: View {
                     }
                     .scrollBounceBehavior(.basedOnSize)
                     .safeAreaInset(edge: .bottom) {
-                        if !compact {
+                        if !compact && (step != 0 || !preparingModel) {
                             controls.frame(maxWidth: 462).padding(.horizontal, 22).padding(.vertical, 12)
                                 .frame(maxWidth: .infinity).background(.bar)
                         }
@@ -84,7 +87,24 @@ private struct NearbyProgramView: View {
         }
         .interactiveDismissDisabled(host.isRunning)
         .onDisappear { host.stop(); restoreTimer() }
-        .onChange(of: step) { showCode = false }
+        .onChange(of: step) {
+            showCode = false
+            scanningGuest = false
+            guestCheck = .manual
+        }
+        .sheet(isPresented: $scanningGuest) {
+            if case .confirming(let guest) = host.phase, !host.isDemo {
+                MeshGuestScanner { code in
+                    guard scanningGuest, host.phase == .confirming(guest) else { return }
+                    scanningGuest = false
+                    if let code {
+                        guestCheck = host.matchesGuestCode(code, for: guest) ? .matched : .mismatch
+                    } else if guestCheck != .mismatch {
+                        guestCheck = .unavailable
+                    }
+                }
+            }
+        }
         .onChange(of: host.isRunning) { if !host.isRunning { restoreTimer() } }
         .onChange(of: scene) { if scene == .background { host.stop(); restoreTimer() } }
         .onChange(of: awake) {
@@ -183,11 +203,12 @@ private struct NearbyProgramView: View {
                 .accessibilityIdentifier("mesh-show-code")
             }
         case .confirming(let guest):
-            heading("Allow this guest?", host.isDemo ? "This is a local test connection." : "They sent your phrase. Compare the full ID on their Mesh device.")
+            heading(guestCheck == .mismatch ? "Check the guest again" : "Allow this guest?", guestInstructions)
             identity(guest.name, address: guest.address, caption: "Names can be the same. Only allow a device you recognize.")
             if host.isDemo {
                 detail("lock.shield", "For this session", "This guest can send \(input). Replies go only to \(guest.name). Your chats and tools stay private.")
             } else {
+                verification
                 detail("lock.shield", "Share \(engine.loadedModel?.displayName ?? "this model")",
                        "This guest can send \(input) and save replies. They can’t open your chats, files or tools.")
             }
@@ -198,15 +219,77 @@ private struct NearbyProgramView: View {
 
     private var input: String { engine.canSeeImages ? "questions, notes and photos" : "questions and notes" }
 
+    private var guestInstructions: String {
+        if host.isDemo { return "This is a local test connection." }
+        switch guestCheck {
+        case .matched: return "You checked the guest’s code. Sharing starts only when you allow this device."
+        case .mismatch: return "Make sure you’re looking at the Mesh profile of the person who sent your phrase."
+        case .manual, .unavailable:
+            return "Ask the guest to open You and the mesh → Your code in Mesh. Compare all eight groups."
+        }
+    }
+
+    @ViewBuilder private var verification: some View {
+        switch guestCheck {
+        case .manual:
+            if MeshGuestScanner.supported {
+                Button { scanningGuest = true } label: {
+                    Label("Scan guest code", systemImage: "qrcode.viewfinder").frame(minHeight: 34)
+                }
+                .buttonStyle(.bordered).foregroundStyle(.primary).accessibilityIdentifier("mesh-scan-guest")
+            }
+        case .matched:
+            Label("Guest ID matches", systemImage: "checkmark.circle.fill")
+                .font(.headline).accessibilityIdentifier("mesh-scan-match")
+        case .unavailable:
+            Label("Camera unavailable. You can still check the ID by hand.", systemImage: "camera")
+                .font(.callout).accessibilityIdentifier("mesh-scan-unavailable")
+        case .mismatch:
+            // Keep the warning next to the only possible actions, even if the
+            // person scrolled down or the camera becomes unavailable on retry.
+            EmptyView()
+        }
+    }
+
+    // A model being opened isn't missing. Keep the guest invitation unavailable
+    // until Engine has the actual model, including on a cold launch.
+    private var preparingModel: Bool {
+        engine.readiness.isBusy && engine.readiness.spec?.isDownloadable == true
+    }
+
+    @ViewBuilder private var preparation: some View {
+        heading("Getting ready to share", "Sharing is off. When the model opens, you can start Bluetooth or try the demo.")
+        Group {
+            switch engine.readiness {
+            case .downloading(let spec, let done, let total):
+                let received = ByteCountFormatter.string(fromByteCount: done, countStyle: .file)
+                let size = ByteCountFormatter.string(fromByteCount: total, countStyle: .file)
+                ReadinessRow(title: "Downloading \(spec.displayName)",
+                             detail: total > 0 && done > 0 ? "\(received) of \(size)" : "Starting download",
+                             progress: total > 0 ? min(1, max(0, Double(done) / Double(total))) : nil)
+            case .loading(let spec, let progress):
+                ReadinessRow(title: "Opening \(spec.displayName)", detail: "Loading on this \(device)",
+                             progress: progress > 0 && progress < 1 ? progress : nil)
+            case .repairing(let spec):
+                ReadinessRow(title: "Repairing \(spec.displayName)", detail: "Fetching support files from Hugging Face", progress: nil)
+            default: EmptyView()
+            }
+        }
+        .card().accessibilityIdentifier("mesh-preparing")
+    }
+
     @ViewBuilder private var introduction: some View {
-        if engine.loadedModel?.isDownloadable != true {
+        if preparingModel {
+            preparation
+        } else if engine.loadedModel?.isDownloadable != true {
             heading("Choose a local model", "Open a downloaded model in Models to let another device ask it questions. Apple Intelligence is for personal chats.")
         } else {
             heading("Your \(device) runs the model", "A friend can ask \(engine.loadedModel?.displayName ?? "your model") in Mesh, even offline.")
             VStack(alignment: .leading, spacing: 18) {
                 detail("antenna.radiowaves.left.and.right", "Start with a private phrase", "Nearby devices and relays see a temporary name and ID. Approve one guest to open your program.")
                 detail("lock.fill", "Only that guest gets answers", "They can send \(input). Mesh encrypts replies. Your chats, files and tools stay private.")
-                detail("iphone", "Keep this screen open", "Sharing uses battery. It ends when you leave, after 10 idle minutes or after an hour.")
+                detail(UIDevice.current.userInterfaceIdiom == .pad ? "ipad" : "iphone", "Keep this screen open",
+                       "Sharing uses battery. It ends when you leave, after 10 idle minutes or after an hour.")
             }.card()
             if engine.isGenerating { Text("Wait for the current answer to finish.").font(.callout).foregroundStyle(.secondary) }
         }
@@ -214,7 +297,7 @@ private struct NearbyProgramView: View {
 
     @ViewBuilder private func hosting(_ guest: NearbyProgram.Guest) -> some View {
         heading(host.isDemo ? "Try a question" : "Sharing with \(guest.name)",
-                host.isDemo ? "Your model answers a sample guest on this device. Check the answer before using it." : "On their device, open Mesh → Programs → \(host.name) and ask a question.")
+                host.isDemo ? "Your model answers a sample guest on this device. Check the answer before using it." : "In the private chat with \(host.name), they can tap Open program and ask a question.")
         VStack(alignment: .leading, spacing: 16) {
             Label(engine.loadedModel?.displayName ?? "Local model", systemImage: "cpu")
                 .font(.headline).accessibilityIdentifier("mesh-running")
@@ -316,7 +399,7 @@ private struct NearbyProgramView: View {
                         .foregroundStyle(.primary).font(.body.weight(.medium))
                         .accessibilityIdentifier("mesh-demo").disabled(!engine.canHost)
                         .frame(minHeight: 44)
-                } else {
+                } else if !preparingModel {
                     primary("Choose a model", "mesh-choose") {
                         dismiss()
                         NotificationCenter.default.post(name: RootView.openModels, object: nil)
@@ -325,16 +408,24 @@ private struct NearbyProgramView: View {
             case .inviting where host.isDemo && !showCode:
                 primary("Send phrase as guest", "mesh-demo-invite") { host.demoStep() }.disabled(!host.demoReady)
             case .confirming(let guest):
-                if !host.isDemo {
-                    Text("A model can repeat details from its training. If you trained it on private chats, choose another model.")
-                        .font(.footnote).foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .multilineTextAlignment(.center)
-                        .accessibilityIdentifier("mesh-training-reminder")
-                }
-                primary(host.isDemo ? "Allow demo guest" : "Allow this device", "mesh-allow") {
-                    host.allow(guest)
-                    LooplDesign.success()
+                if guestCheck == .mismatch {
+                    Label("This code doesn’t match the guest. Scan their Mesh code again or decline.", systemImage: "exclamationmark.triangle")
+                        .font(.callout.weight(.medium)).fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("mesh-scan-mismatch")
+                    primary("Scan again", "mesh-scan-retry") { scanningGuest = true }
+                } else {
+                    if !host.isDemo {
+                        Text("A model can repeat details from its training. If you trained it on private chats, choose another model.")
+                            .font(.footnote).foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .multilineTextAlignment(.center)
+                            .accessibilityIdentifier("mesh-training-reminder")
+                    }
+                    primary(host.isDemo ? "Allow demo guest" : "Allow this device", "mesh-allow") {
+                        guard !scanningGuest, guestCheck != .mismatch else { return }
+                        host.allow(guest)
+                        LooplDesign.success()
+                    }
                 }
             case .hosting where host.isDemo:
                 let title = working ? "Answering…" : (host.delivered == 0 ? "Ask the model" : "Ask again")

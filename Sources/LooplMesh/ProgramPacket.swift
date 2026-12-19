@@ -14,7 +14,7 @@ enum ProgramPacket {
     struct Announcement: Encodable {
         let v = 1
         let name: String
-        let does = "An AI model on a nearby device. Only the invited device can ask. Each question starts fresh. Notes apply once. Check important details."
+        let does = "Runs offline on the host’s device. Only the approved guest can ask. Each question starts fresh. A note applies to the next question only. Check important details."
         let camera: String?
     }
 
