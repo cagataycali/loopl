@@ -206,6 +206,7 @@ private struct NearbyProgramView: View {
                 Text(NearbyProgram.sample).foregroundStyle(.secondary)
                 if !host.demoAnswer.isEmpty {
                     MarkdownBody(host.demoAnswer, streaming: working)
+                        .reviewTranscriptLinks()
                         .accessibilityIdentifier("mesh-demo-answer").id("demo-response")
                 }
             } else {

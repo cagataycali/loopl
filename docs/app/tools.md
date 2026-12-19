@@ -23,7 +23,7 @@ Fewer tools make a better agent — every tool is one more thing a small model c
 | `device_info` | battery, storage, model, OS |
 | `manage_messages` | the model tidies its **own** context in a long chat — `compact` drops old tool calls and results but keeps every message's text, `drop`/`clear` remove old turns, `stats`/`list` show the size. The chat on screen never changes; the transcript gets one quiet line, *"2 turns compacted by the agent · your history is unchanged"*. No approval card — it edits only what the model sees |
 | `system_prompt` | the model reads or changes its **own** system prompt when you ask for a standing rule — *"from now on always answer in Turkish"* → `append`; *"what are your instructions?"* → `get`; `set` replaces, `reset` restores the default. Every change stops at an approval card that shows **old → new**; after you approve, it applies from the model's very next step and to every new conversation. Settings › System prompt then reads *changed by the agent · 8:25 PM* with one-tap **Revert** (the last five prompts are kept) |
-| `render_ui` | a **native card** instead of prose — bar/line/pie charts (Swift Charts), a map with pins and a route (tap opens Maps), a flow diagram, tables, key/value grids, lists, progress bars, markdown. The model sends a small typed spec; the app draws it — nothing runs, no web view. An unknown component type is named on the card, never dropped. Cards stay in History and re-render from the saved call |
+| `render_ui` | A native card with charts, maps, pictures, diagrams, tables, lists, progress bars or Markdown. Cards stay in History. Web pictures and maps wait for your approval before loading. |
 | `ask_user` | the model asks **you** mid-turn with a native card — Yes/No, a radio list, checkboxes, a text field, a row of chips, a small form (text · password · number · toggle), or a note to acknowledge. The agent waits (180 s by default) with a visible *waiting for you* state; **Cancel** is always there and the model is told honestly. Passwords are typed into a secure field and never appear in the chat, History or an export — only the model gets them, once, to use them. [How it works](../sdk/ask-user.md) |
 | `generate_image` | a picture from a prompt (Image Playground) |
 | `generate_voice` | speaks with on-device voices, Personal Voice included |
@@ -59,6 +59,8 @@ Measured, not assumed: the ManageToolsMeasurement test runs the real loopl 0.8B 
 
 Check the site or app and what the tool wants to send. Each web request, including a page read, and each app link requires a fresh decision. You can deny it and keep chatting. A redirected web tool request stops so you can review the new destination separately. An unanswered approval expires after two minutes.
 
+If a reply includes a picture from the web, select **Review picture** to check the site and full address. A link in a reply also shows the destination before you open it. **Review map** shows the points that set the map area Apple Maps can receive. You can read pin names without loading the map. These choices apply when you reopen a conversation, too.
+
 Clipboard writes, calendar additions and changes to the system prompt also ask first. For details about what stays local, see [Privacy](../privacy.md).
 
 ## Controls on a result
@@ -70,7 +72,7 @@ Some results come with a **live control** right under the tool row — no need t
 | `flashlight` on | **Turn off** (and *Turn on* once it's off) |
 | `vibrate` | **Vibrate again** |
 | `music` | a mini player — previous · pause/play · next, and the volume slider |
-| `location` | a pin on a small map; tap to open Maps |
+| `location` | Review the coordinates, then choose whether to load the map. Tap the preview to open Apple Maps. |
 | `calendar_create` · `reminders_create` | **Open in Calendar** / **Open in Reminders** |
 
 Tapping one runs **the same tool** with those arguments through the normal path — if the tool asks first, you get the usual approval card — and the row updates with the fresh result (*"flashlight: off"*, the switch now says *Turn on*) plus a quiet *updated by your tap*. It is not a new message: the row keeps its original arguments and no new row appears; History saves the latest state; the model is told *the user tapped this in the app* so its next answer is right. If the tap is denied or fails, the card keeps its last true state and the error line under the chat says why. Controls are drawn disabled while an answer is being generated or when no model is loaded — the state they show is still true. VoiceOver reads the state (*"Turn off, currently on"*).

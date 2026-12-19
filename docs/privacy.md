@@ -47,9 +47,10 @@ Tap **Stop sharing** or leave the app to withdraw access. Sessions expire after 
 ## Websites, Apple and other recipients
 
 - Each web tool request asks you to review its destination and data before sending it. The named website receives the approved URL, parameters, headers and any request body, as well as connection details. An app link can pass text and parameters to the named app or its displayed fallback. These recipients can include AI services if you choose one. Deny a request to keep that information in loopl.
-- With permission, the location tool can send rounded coordinates to Apple to look up a place name. Selecting exact location for local tools does not increase the precision of that lookup. Apple services such as Maps may receive requests when you use them. See [Apple’s privacy policy](https://www.apple.com/legal/privacy/).
+- A chat card waits for your approval before loading a web picture or map, even when you return to a saved conversation. Review the address before opening a chat link or loading a picture. The named site or its app can receive the full address, including any conversation details in it, and your IP address.
+- With permission, the location tool can send rounded coordinates to Apple to look up a place name. Selecting exact location for local tools does not increase the precision of that lookup. If you approve a map preview, Apple Maps can receive the map area and your IP address. Opening it in Maps can also share pin names and coordinates with Apple. See [Apple’s privacy policy](https://www.apple.com/legal/privacy/).
 - If you use the system share sheet, the recipient you choose receives the export. Check for sensitive text, images or tool results first.
-- **Offline mode** blocks loopl’s web tool, online place lookups and Hugging Face access. It still permits local Bluetooth sharing. It cannot disable networking in other apps or system services.
+- **Offline mode** blocks loopl’s web tool, web pictures, map previews, web links in the conversation, online place lookups and Hugging Face access. It still permits local Bluetooth sharing. It cannot disable networking in other apps or system services.
 
 ## Protection, retention and contact
 

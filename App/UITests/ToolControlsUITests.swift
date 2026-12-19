@@ -59,4 +59,18 @@ final class ToolControlsUITests: XCTestCase {
         XCTAssertTrue(link.exists, "Open in Reminders")
         XCTAssertEqual(link.label, "Open in Reminders")
     }
+
+    func testLocationResultRequiresSeparateMapApproval() {
+        let app = launch(["--design-controls", "location"])
+        let map = app.buttons["control-map"].firstMatch
+        XCTAssertTrue(map.waitForExistence(timeout: 15))
+        for _ in 0..<3 where !map.isHittable { app.swipeUp() }
+        map.tap()
+        let data = app.descendants(matching: .any)["card-review-data"].firstMatch
+        XCTAssertTrue(data.waitForExistence(timeout: 5))
+        XCTAssertTrue(data.label.contains("40.74, -74.03"), data.label)
+        XCTAssertTrue(app.staticTexts["Apple Maps"].firstMatch.exists)
+        app.buttons["Cancel"].firstMatch.tap()
+        XCTAssertTrue(data.waitForNonExistence(timeout: 5))
+    }
 }

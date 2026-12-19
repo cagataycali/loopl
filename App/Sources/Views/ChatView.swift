@@ -43,6 +43,7 @@ struct ChatView: View {
                 // control taps on tool rows go through the Engine (same tool path as the model's calls); nil = disabled.
                 .environment(\.looplControlHandler, engine.canTapControls ? ToolControlHandler { id, action in engine.tapControl(id, action) } : nil)
                 .environment(\.looplControlBusy, engine.controlBusy)
+                .reviewTranscriptLinks()
                 .contentShape(Rectangle())
                 .onTapGesture { focused = false }
                 .onChange(of: draft) { _, d in engine.userIsTyping = focused && !d.isEmpty }       // a sub-agent wake waits while a sentence is being typed

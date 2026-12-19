@@ -206,38 +206,35 @@ struct MapPinControl: View {
 
     var body: some View {
         #if canImport(MapKit)
-        let coord = CLLocationCoordinate2D(latitude: lat, longitude: lon)
-        Button { open(coord) } label: {
-            ZStack(alignment: .bottomLeading) {
-                if staticRender {
-                    // Static captures (share image) cannot wait for tiles: a flat placeholder with the pin.
-                    Rectangle().fill(LooplDesign.controlFill)
-                    Image(systemName: "mappin.circle.fill").font(.title).foregroundStyle(LooplDesign.accent)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                } else {
+        let pin = RenderComponent.Pin(lat: lat, lon: lon, label: label)
+        ReviewedCard(resource: .map(pins: [pin], route: []),
+                     label: "Map: \(label ?? "your location"), \(lat), \(lon)", identifier: "control-map") {
+            let coord = CLLocationCoordinate2D(latitude: lat, longitude: lon)
+            Button { if !staticRender && !NetworkPolicy.isOffline { open(coord) } } label: {
+                ZStack(alignment: .bottomLeading) {
                     Map(initialPosition: .region(MKCoordinateRegion(center: coord, span: MKCoordinateSpan(latitudeDelta: 0.02, longitudeDelta: 0.02))),
                         interactionModes: []) {
                         Marker(label ?? "Here", coordinate: coord).tint(LooplDesign.accent)
                     }
                     .allowsHitTesting(false)
+                    HStack(spacing: 6) {
+                        Image(systemName: "arrow.up.forward.app").font(.caption2)
+                        Text("Open in Maps").font(.caption.weight(.medium))
+                    }
+                    .padding(.horizontal, 10).padding(.vertical, 6)
+                    .background(.regularMaterial, in: Capsule())
+                    .padding(8)
                 }
-                HStack(spacing: 6) {
-                    Image(systemName: "arrow.up.forward.app").font(.caption2)
-                    Text("Open in Maps").font(.caption.weight(.medium))
-                }
-                .padding(.horizontal, 10).padding(.vertical, 6)
-                .background(.regularMaterial, in: Capsule())
-                .padding(8)
+                .frame(height: 140)
+                .frame(maxWidth: .infinity)
+                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
             }
-            .frame(height: 140)
-            .frame(maxWidth: .infinity)
-            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-            .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .buttonStyle(.plain)
+            .accessibilityLabel("Map: \(label ?? "your location"), \(lat), \(lon)")
+            .accessibilityHint("opens in Maps")
+            .accessibilityIdentifier("control-map")
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Map: \(label ?? "your location"), \(lat), \(lon)")
-        .accessibilityHint("opens in Maps")
-        .accessibilityIdentifier("control-map")
         #else
         Text("\(label ?? "location") · \(lat), \(lon)").font(.caption).foregroundStyle(.secondary)
             .accessibilityIdentifier("control-map")

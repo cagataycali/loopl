@@ -29,6 +29,7 @@ struct AppPrivacyView: View {
                 item("antenna.radiowaves.left.and.right", "Share on Mesh", "Nearby devices see a temporary name, ID and program listing. One guest you approve can send questions, notes and supported photos. They receive the replies over encrypted Bluetooth and can keep a copy. Guest questions stay out of History. Stop sharing to end access.")
                 #endif
                 item("hand.raised", "Tools", "Review each web request and app link before it leaves loopl. A tool result may contain personal information. Apple can receive rounded coordinates to look up a place name when you approve. Offline mode blocks web requests and Hub access.")
+                item("map", "Pictures, maps and links", "Review the site and address before loading a web picture or opening a chat link. A map preview can send the map area to Apple Maps. You choose whether to load it, even in a saved chat.")
             }
             Section {
                 Link("Read the privacy policy", destination: URL(string: "https://loopl.dev/privacy/")!)

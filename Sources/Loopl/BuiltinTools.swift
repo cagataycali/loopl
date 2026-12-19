@@ -282,7 +282,7 @@ public struct HttpGetTool: Tool {
     }
 }
 
-private extension HttpTool {
+package extension HttpTool {
     // Never attach website cookies or cached account credentials to an agent request.
     static let webSession: URLSession = {
         let config = URLSessionConfiguration.ephemeral
@@ -297,9 +297,10 @@ private extension HttpTool {
 /// The single switch every network path consults. UserDefaults is
 /// thread-safe, so the pure tools can read it without hopping actors.
 public enum NetworkPolicy {
-    final class NoRedirect: NSObject, URLSessionTaskDelegate {
-        func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
-                        newRequest request: URLRequest, completionHandler: @escaping @Sendable (URLRequest?) -> Void) {
+    package final class NoRedirect: NSObject, URLSessionTaskDelegate {
+        package override init() { super.init() }
+        package func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
+                                newRequest request: URLRequest, completionHandler: @escaping @Sendable (URLRequest?) -> Void) {
             completionHandler(nil)
         }
     }

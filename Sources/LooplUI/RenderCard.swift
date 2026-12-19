@@ -250,17 +250,10 @@ struct RenderImage: View {
     let images: [ImageBlock]
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            if let url, let u = URL(string: url), u.scheme?.hasPrefix("http") == true {
-                AsyncImage(url: u) { phase in
-                    switch phase {
-                    case .success(let img): img.resizable().scaledToFit()
-                    case .failure: Label("picture could not be loaded", systemImage: "photo.badge.exclamationmark").font(.footnote).foregroundStyle(.secondary).padding(12)
-                    default: ProgressView().padding(24)
-                    }
+            if let url, let u = CardResource.webURL(url) {
+                ReviewedCard(resource: .image(u), label: "Review picture from \(u.host ?? "website")", identifier: "render-image") {
+                    ApprovedImage(url: u, label: caption ?? "picture")
                 }
-                .frame(maxWidth: .infinity).frame(maxHeight: 320)
-                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                .accessibilityLabel(caption ?? "picture")
             } else if attachment != nil, !images.isEmpty {
                 ToolImagesView(images)
             } else {
@@ -384,46 +377,52 @@ struct RenderMap: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Map(initialPosition: .region(region), interactionModes: []) {
-                if route.count > 1 {
-                    MapPolyline(coordinates: route.map { CLLocationCoordinate2D(latitude: $0.lat, longitude: $0.lon) })
-                        .stroke(LooplDesign.accent, style: StrokeStyle(lineWidth: 4, lineCap: .round, lineJoin: .round))
-                }
-                ForEach(Array(pins.enumerated()), id: \.offset) { i, p in
-                    Marker(p.label ?? "pin \(i + 1)", coordinate: CLLocationCoordinate2D(latitude: p.lat, longitude: p.lon)).tint(LooplDesign.accent)
-                }
-            }
-            .mapStyle(.standard(pointsOfInterest: .excludingAll))
-            .frame(height: 220)
-            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-            .overlay(alignment: .topTrailing) {
-                Label("Open in Maps", systemImage: "arrow.up.right.square").font(.caption2.weight(.semibold))
-                    .padding(.horizontal, 8).padding(.vertical, 5)
-                    .background(.regularMaterial, in: Capsule()).padding(8)
-                    .accessibilityHidden(true)
-            }
-            .accessibilityHidden(true)   // MapKit's own tree is noise here; the tap layer below is the one spoken element
-            .overlay {
-                // One clear layer owns the tap and the accessibility: a button named by its pins ("map with 3 pins: …"),
-                // which XCUITest and VoiceOver both see — MapKit's view does not reliably expose an identifier.
-                Button(action: openInMaps) {
-                    Color.clear.contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(RenderA11y.map(pins: pins, route: route))
-                .accessibilityHint("opens in Maps")
-                .accessibilityIdentifier("render-map")
+            ReviewedCard(resource: .map(pins: pins, route: route),
+                         label: RenderA11y.map(pins: pins, route: route), identifier: "render-map") {
+                preview
             }
             if !pins.isEmpty {
-                // The pins as text under the map: what the labels say, readable without the map and by VoiceOver.
                 Text(pins.enumerated().map { i, p in p.label ?? "pin \(i + 1)" }.joined(separator: " · "))
                     .font(.caption).foregroundStyle(.secondary).lineLimit(2)
             }
         }
     }
 
+    private var preview: some View {
+        Map(initialPosition: .region(region), interactionModes: []) {
+            if route.count > 1 {
+                MapPolyline(coordinates: route.map { CLLocationCoordinate2D(latitude: $0.lat, longitude: $0.lon) })
+                    .stroke(LooplDesign.accent, style: StrokeStyle(lineWidth: 4, lineCap: .round, lineJoin: .round))
+            }
+            ForEach(Array(pins.enumerated()), id: \.offset) { i, p in
+                Marker(p.label ?? "pin \(i + 1)", coordinate: CLLocationCoordinate2D(latitude: p.lat, longitude: p.lon)).tint(LooplDesign.accent)
+            }
+        }
+        .mapStyle(.standard(pointsOfInterest: .excludingAll))
+        .frame(height: 220)
+        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay(alignment: .topTrailing) {
+            Label("Open in Maps", systemImage: "arrow.up.right.square").font(.caption2.weight(.semibold))
+                .padding(.horizontal, 8).padding(.vertical, 5)
+                .background(.regularMaterial, in: Capsule()).padding(8)
+                .accessibilityHidden(true)
+        }
+        .accessibilityHidden(true)   // MapKit's own tree is noise here; the tap layer below is the one spoken element
+        .overlay {
+            // One clear layer owns the tap and the accessibility: a button named by its pins ("map with 3 pins: …"),
+            // which XCUITest and VoiceOver both see — MapKit's view does not reliably expose an identifier.
+            Button(action: openInMaps) {
+                Color.clear.contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(RenderA11y.map(pins: pins, route: route))
+            .accessibilityHint("opens in Maps")
+            .accessibilityIdentifier("render-map")
+        }
+    }
+
     private func openInMaps() {
-        guard !staticRender else { return }
+        guard !staticRender, !NetworkPolicy.isOffline else { return }
         let items = pins.prefix(10).map { p -> MKMapItem in
             let item = MKMapItem(placemark: MKPlacemark(coordinate: CLLocationCoordinate2D(latitude: p.lat, longitude: p.lon)))
             item.name = p.label ?? "pin"

@@ -127,7 +127,12 @@ public struct MarkdownBody: View {
     }
 
     nonisolated static func inline(_ s: String) -> AttributedString {
-        (try? AttributedString(markdown: s, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))) ?? AttributedString(s)
+        var value = (try? AttributedString(markdown: s, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))) ?? AttributedString(s)
+        value.imageURL = nil
+        for (url, run) in value.runs[\.link] {
+            if let url, CardResource.webURL(url.absoluteString) == nil { value[run].link = nil }
+        }
+        return value
     }
 
     public var body: some View {

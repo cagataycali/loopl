@@ -35,6 +35,33 @@ final class RenderUIUITests: XCTestCase {
         XCTAssertTrue(map.waitForExistence(timeout: 15), "the map is a button")
         XCTAssertEqual(map.label, "map with 3 pins: bwè kafe, Black Rail Coffee, Hidden Grounds")
         XCTAssertTrue(app.staticTexts["bwè kafe · Black Rail Coffee · Hidden Grounds"].firstMatch.exists, "pins listed as text under the map")
+        for _ in 0..<3 where !map.isHittable { app.swipeUp() }
+        map.tap()
+        let data = any(app, "card-review-data")
+        XCTAssertTrue(data.waitForExistence(timeout: 5))
+        XCTAssertTrue(data.label.contains("40.7447, -74.0323") && data.label.contains("Hidden Grounds"))
+        XCTAssertTrue(app.staticTexts["Apple Maps"].firstMatch.exists)
+        XCTAssertEqual(app.buttons["card-review-allow"].label, "Show map")
+        app.buttons["Cancel"].firstMatch.tap()
+        XCTAssertTrue(data.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(map.exists)
+    }
+
+    func testPictureNeedsPermissionAfterCancel() {
+        let app = launch("misc")
+        let picture = app.buttons["render-image"].firstMatch
+        XCTAssertTrue(picture.waitForExistence(timeout: 15))
+        for _ in 0..<3 where !picture.isHittable { app.swipeUp() }
+        for _ in 0..<2 {
+            picture.tap()
+            let data = any(app, "card-review-data")
+            XCTAssertTrue(data.waitForExistence(timeout: 5))
+            XCTAssertEqual(data.label, "https://loopl.dev/assets/readme/hero.png")
+            XCTAssertTrue(app.staticTexts["loopl.dev"].firstMatch.exists)
+            XCTAssertEqual(app.buttons["card-review-allow"].label, "Load picture")
+            app.buttons["Cancel"].firstMatch.tap()
+            XCTAssertTrue(data.waitForNonExistence(timeout: 5))
+        }
     }
 
     func testDiagramSpeaksItsSteps() {
