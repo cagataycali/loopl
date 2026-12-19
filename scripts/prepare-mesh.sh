@@ -25,7 +25,8 @@ git -C "$checkout" archive "$revision" Package.swift LICENSE core swift | tar -x
 test -s "$temp/swift/Sources/BluetoothMessaging/Messenger.swift"
 echo "$revision" > "$temp/.revision"
 if [[ -e "$dest" ]]; then
-    if ! diff -qr "$temp" "$dest" >/dev/null; then
+    # Xcode writes workspace state under .swiftpm when resolving a local package.
+    if ! diff -qr -x .swiftpm -x .build -x .DS_Store "$temp" "$dest" >/dev/null; then
         echo "$dest already exists and differs. Move it aside before preparing another SDK." >&2
         exit 1
     fi
