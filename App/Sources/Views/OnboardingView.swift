@@ -62,8 +62,8 @@ enum Onboarding {
     static func fitLine(_ spec: ModelSpec, fit: HubCatalog.Fit) -> String? {
         switch fit {
         case .green: nil
-        case .amber: "Tight on this \(LooplDesign.deviceName) — \(MemoryBudget.label(budget)) available to apps. Works with a shorter context."
-        case .red: "Too big for this \(LooplDesign.deviceName) (\(MemoryBudget.label(budget)) available to apps) — it wants a Pro-class iPhone with 8 GB. Pick 2B here."
+        case .amber: "Keep chats short. \(MemoryBudget.label(budget)) available."
+        case .red: "\(MemoryBudget.label(budget)) available. Try a smaller model."
         }
     }
 }
@@ -286,6 +286,7 @@ struct OnboardingView: View {
                 Button { next() } label: {
                     Text(pageIndex == pages.count - 1 ? "Pick a model" : "Continue")
                         .font(.headline).frame(maxWidth: .infinity).padding(.vertical, 6)
+                        .foregroundStyle(LooplDesign.ink)
                         .contentTransition(.opacity)
                 }
                 .buttonStyle(.borderedProminent).controlSize(.large)
@@ -350,21 +351,13 @@ struct OnboardingView: View {
         }
     }
 
-    /// How tall the hero mark may be on the pick page, by how much room the device has below it.
-    ///
-    /// Three cards + the network line + the Apple Intelligence card is a fixed amount of content, so the only
-    /// adjustable thing above it is this mark. #151 rescued the SE by dropping the mark to nothing
-    /// there, which left a band nobody measured: on an **iPhone 16 Pro (874 pt)** the card ended at y = 782 while
-    /// the Download bar started at 767.7 — a **14 pt overlap** — and it was invisible both ways, because the fix
-    /// had been checked on an SE and CI's runner picks the TALLEST iPhone available (where 56 pt fits fine).
-    /// So: nothing under 700, a smaller mark up to 900, the full mark on a Pro Max and on iPad.
-    /// A `ViewThatFits` cannot decide this: inside a `ScrollView` the proposed height is unbounded, so it would
-    /// always take the first candidate.
+    /// Leave room for the 4B memory hint and the Apple Intelligence card above
+    /// the download bar. At larger text sizes the whole page still scrolls.
     private var pickMarkHeight: CGFloat {
         #if os(iOS)
         let h = UIScreen.main.bounds.height
-        if h < 700 { return 0 }          // SE: the card needs every point
-        if h < 900 { return 32 }         // 16 Pro 874, 16 / 15 Pro 852: 56 pt overflows by 14
+        if h < 840 { return 0 }
+        if h < 900 { return 32 }
         return 56
         #else
         return 56
@@ -413,7 +406,7 @@ struct OnboardingView: View {
             if let fm = appleFM {
                 appleCard(fm)
             }
-            Text("You can add, move or delete models any time in Models.")
+            Text("Switch any time in Models.")
                 .font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
         }
     }
@@ -421,8 +414,14 @@ struct OnboardingView: View {
     /// Apple Intelligence as a real choice, not a footnote: already on the phone, nothing to download, private and
     /// offline — with the honest limits. On a device without it the card says why in one line.
     private func appleCard(_ fm: ModelSpec) -> some View {
-        let ready = appleFMReady
-        let why = appleFMAvailability.reason
+        let availability = appleFMAvailability
+        let ready = availability.available
+        let why = availability.reason
+        #if LOOPL_MESH
+        let detail = "Text only. For photos or Bluetooth sharing, pick a model above."
+        #else
+        let detail = "Text only. Pick a model above to ask about photos."
+        #endif
         return Button { start(fm) } label: {
             HStack(alignment: .top, spacing: 12) {
                 Image(systemName: "apple.intelligence")
@@ -431,14 +430,13 @@ struct OnboardingView: View {
                 VStack(alignment: .leading, spacing: 5) {
                     Text(ready ? "Use Apple Intelligence" : "Apple Intelligence").font(.headline)
                     if ready { WrapPills { Pill("no download", tint: .green); Pill("private", tint: .secondary); Pill("offline", tint: .secondary) } }
-                    Text(ready ? "Already on this \(LooplDesign.deviceName) — nothing to download. Text only, no photos; switch any time in Models."
-                               : "Not available here: \(why). Pick a loopl model above instead.")
+                    Text(ready ? detail : "Unavailable here — \(why). Pick a model above.")
                         .font(.subheadline).foregroundStyle(ready ? .primary : .secondary).fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 0)
                 if ready { Image(systemName: "chevron.forward").font(.subheadline.weight(.semibold)).foregroundStyle(.tertiary).padding(.top, 3) }
             }
-            .padding(14)
+            .padding(.horizontal, 14).padding(.vertical, 12)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(Color.primary.opacity(0.08), lineWidth: 1))
@@ -447,7 +445,7 @@ struct OnboardingView: View {
         .buttonStyle(.plain)
         .disabled(!ready)
         .accessibilityIdentifier("onboarding-apple-fm")
-        .accessibilityLabel(ready ? "Use Apple Intelligence — already on this device, no download" : "Apple Intelligence not available: \(why)")
+        .accessibilityLabel(ready ? "Use Apple Intelligence, no download. \(detail)" : "Apple Intelligence not available: \(why)")
     }
 
     /// The pick is a private/gated repo and nobody is signed in: ask for the free Hugging Face account right here
@@ -490,14 +488,19 @@ struct OnboardingView: View {
         let have = selection.map { store.states[$0.id]?.isDownloaded == true } ?? false
         let (icon, text): (String, String) =
             have ? ("checkmark.circle", "Already on this \(LooplDesign.deviceName) — nothing to download.")
-            : !net.online ? ("wifi.slash", "You're offline — connect to download \(size).")
-            : net.expensive ? ("antenna.radiowaves.left.and.right", "Hugging Face download over cellular (\(size)). Wi-Fi is better.")
-            : ("wifi", "Download from Hugging Face over Wi-Fi (\(size)), then use offline.")
-        return Label(text, systemImage: icon)
-            .font(.footnote.weight(.medium))
-            .foregroundStyle(!have && (net.expensive || !net.online) ? Color.orange : .secondary)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .accessibilityIdentifier("onboarding-network")
+            : !net.online ? ("wifi.slash", "Connect to download \(size) from Hugging Face.")
+            : net.expensive ? ("antenna.radiowaves.left.and.right", "Download \(size) from Hugging Face over cellular.")
+            : ("wifi", "Download \(size) from Hugging Face over Wi-Fi.")
+        let caution = !have && (net.expensive || !net.online)
+        return Label {
+            Text(text)
+        } icon: {
+            Image(systemName: icon).foregroundStyle(caution ? LooplDesign.accent : Color.secondary)
+        }
+        .font(.footnote.weight(.medium))
+        .foregroundStyle(Color.primary.opacity(caution ? 1 : 0.72))
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityIdentifier("onboarding-network")
     }
 
     private var progress: some View {
@@ -551,16 +554,19 @@ struct OnboardingView: View {
             if needsSignIn, !started {
                 EmptyView()
             } else if !started {
+                let enabled = selection != nil && (net.online || selectionDownloaded)
                 Button { start(selection) } label: {
                     Text(downloadLabel)
                         .font(.headline).frame(maxWidth: .infinity).padding(.vertical, 6)
+                        .foregroundStyle(enabled ? LooplDesign.ink : Color.primary)
                 }
                 .buttonStyle(.borderedProminent).controlSize(.large)
-                .disabled(selection == nil || (!net.online && !selectionDownloaded))
+                .disabled(!enabled)
                 .accessibilityIdentifier("onboarding-continue")
             } else if case .failed = engine.readiness {
                 Button { start(engine.readiness.spec ?? selection, force: true) } label: {
                     Text("Try again").font(.headline).frame(maxWidth: .infinity).padding(.vertical, 6)
+                        .foregroundStyle(LooplDesign.ink)
                 }
                 .buttonStyle(.borderedProminent).controlSize(.large)
                 .accessibilityIdentifier("onboarding-retry")
@@ -749,15 +755,20 @@ private struct ModelCard: View {
                     }
                     Text(blurb).font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     if let fitLine, !downloaded {
-                        Label(fitLine, systemImage: fit == .red ? "exclamationmark.triangle.fill" : "memorychip")
-                            .font(.footnote).foregroundStyle(fit == .red ? Color.red : LooplDesign.amber)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .accessibilityIdentifier("onboarding-fit-\(spec.id)")
+                        Label {
+                            Text(fitLine)
+                        } icon: {
+                            Image(systemName: fit == .red ? "exclamationmark.triangle.fill" : "memorychip")
+                                .foregroundStyle(fit == .red ? Color.red : LooplDesign.amber)
+                        }
+                        .font(.footnote).foregroundStyle(Color.primary.opacity(0.8))
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("onboarding-fit-\(spec.id)")
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .padding(14)
+            .padding(.horizontal, 14).padding(.vertical, 12)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous)

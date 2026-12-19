@@ -3,6 +3,7 @@ import XCTest
 /// First-run onboarding v2: mark intro → three live story pages (paged, swipeable, each skippable) → pick the first
 /// model → the ring until it is ready → the flow closes itself. `--design-fixture onboarding` scripts the download
 /// (no network, no weights); `--design-onboarding-step story|pick --design-onboarding-page N` lands on one stage.
+@MainActor
 final class OnboardingUITests: XCTestCase {
     override func setUp() { continueAfterFailure = false }
 
@@ -113,15 +114,38 @@ final class OnboardingUITests: XCTestCase {
     /// The Apple Intelligence card is on screen WITHOUT scrolling on a 16 Pro-class phone and never hides under the
     /// Download bar: its frame ends above the bar's top (an audit #1 — the card used to sit half behind the bar).
     func testAppleCardAboveTheDownloadBar() {
-        let app = launch(["--design-onboarding-step", "pick", "--design-apple-fm"])
+        // Pin the budget. A large simulator host otherwise hides the 4B
+        // memory warning and misses the extra line above Apple Intelligence.
+        checkAppleCard(memoryGB: 8)
+    }
+
+    func testAppleCardWithInsufficientMemoryFor4B() {
+        checkAppleCard(memoryGB: 6, cellular: true)
+    }
+
+    private func checkAppleCard(memoryGB: Int, cellular: Bool = false) {
+        var args = ["--design-onboarding-step", "pick", "--design-apple-fm", "--design-ram-gb", String(memoryGB)]
+        if cellular { args.append("--design-cellular") }
+        let app = launch(args)
         let card = el(app, "onboarding-apple-fm"), bar = el(app, "onboarding-continue")
         XCTAssertTrue(card.waitForExistence(timeout: 10) && bar.exists)
+        XCTAssertTrue(el(app, "onboarding-fit-loopl-4b-4bit").exists)
+        if cellular {
+            let notice = el(app, "onboarding-network").label
+            XCTAssertTrue(notice.contains("Hugging Face") && notice.contains("cellular"), notice)
+        }
+        #if LOOPL_MESH
+        XCTAssertTrue(card.label.contains("Bluetooth"), card.label)
+        #endif
         let screen = app.windows.firstMatch.frame
         if screen.height >= 800 {
             XCTAssertLessThanOrEqual(card.frame.maxY, bar.frame.minY + 1, "card \(card.frame) must end above the Download bar \(bar.frame)")
         } else {
             XCTAssertLessThan(card.frame.minY, bar.frame.minY, "on a small phone the card at least peeks above the bar: \(card.frame) vs \(bar.frame)")
+            app.swipeUp()
+            XCTAssertLessThanOrEqual(card.frame.maxY, bar.frame.minY + 1)
         }
+        XCTAssertTrue(card.isHittable)
     }
 
     /// A model that cannot start: plain sentence, the reason, Try again as the primary action, Choose another model
