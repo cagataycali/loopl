@@ -26,16 +26,30 @@ final class ModelsOrderUITests: XCTestCase {
         XCTAssertTrue(browse.waitForExistence(timeout: 5))
         XCTAssertLessThan(downloading.frame.minY, browse.frame.minY, "On this iPhone above Browse")
         shoot(app, "models-order-shelf")
-        // 2 → 3 → 4 → 5, by scrolling down the list and recording where each header first appears.
+        // A fling can skip the entire "Your own model" section on an SE. Walk the
+        // list in overlapping steps and hold before lifting to stop the momentum.
+        let list = app.collectionViews["pane-models"].firstMatch
+        XCTAssertTrue(list.waitForExistence(timeout: 5))
+        let start = list.coordinate(withNormalizedOffset: CGVector(dx: 0.48, dy: 0.75))
+        let end = list.coordinate(withNormalizedOffset: CGVector(dx: 0.48, dy: 0.31))
         var order: [String] = []
         let wanted = headers + ["loopl models", "Mine", "models-header-storage"]
-        for _ in 0..<14 {
-            // A lazy List realises a header shortly before it scrolls in, so "first seen" is the order on screen.
-            // (`isHittable` is not asked: the last header can sit under the floating tab bar and still be in order.)
-            // Mine's header reads "Mine · @author" once a token is in the runner env.
-            for id in wanted where !order.contains(id) && app.staticTexts.matching(NSPredicate(format: "identifier == %@ OR label BEGINSWITH %@", id, id)).firstMatch.exists { order.append(id) }
-            if order.count == wanted.count { break }
-            app.swipeUp()
+        for _ in 0..<20 {
+            // SwiftUI can reveal several headers at once. Read their actual positions
+            // so swapping two neighbors fails even if both appear in the same step.
+            let viewport = list.frame
+            var found: [(id: String, y: CGFloat)] = []
+            for id in wanted where !order.contains(id) {
+                // The signed-in Mine header includes the author's name.
+                let match = NSPredicate(format: "identifier == %@ OR label BEGINSWITH %@", id, id)
+                let header = app.staticTexts.matching(match).firstMatch
+                guard header.exists else { continue }
+                let rect = header.frame
+                if !rect.isEmpty && rect.intersects(viewport) { found.append((id, rect.minY)) }
+            }
+            order.append(contentsOf: found.sorted { $0.y < $1.y }.map(\.id))
+            if order.contains("models-header-storage") { break }
+            start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.15)
         }
         XCTAssertEqual(order, wanted, "headers top to bottom")
         // Storage is the last block and says how much space there IS, not only what loopl uses.
