@@ -34,9 +34,15 @@ struct SettingsView: View {
 
                 Section {
                     Toggle(isOn: $settings.offline) { Label("Offline mode", systemImage: LooplDesign.iconOffline) }
+                    #if LOOPL_MESH
                     NearbyProgramLink(engine: engine)
+                    #endif
                 } header: { Text("Network") } footer: {
+                    #if LOOPL_MESH
                     Text("Offline mode blocks the web tool, Hugging Face and downloads. Bluetooth sharing still works. Tools ask before making web requests or opening other apps.")
+                    #else
+                    Text("Offline mode blocks the web tool, Hugging Face and downloads. Tools ask before making web requests or opening other apps.")
+                    #endif
                 }
 
                 HuggingFaceSection(hf: engine.hf, settings: settings)

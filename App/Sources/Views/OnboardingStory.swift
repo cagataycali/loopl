@@ -15,11 +15,17 @@ enum OnboardingStory {
         let line: String
     }
     static let pages: [Page] = [
-        Page(id: 0, headline: "Works with the network off.", line: "Download a model once. It can even answer a friend over Bluetooth when you choose Share on Mesh."),
+        Page(id: 0, headline: "Works with the network off.", line: offlineMessage),
         Page(id: 1, headline: "Asks before it acts.", line: "Check where a tool wants to send data. Approve or deny each web request and app link."),
         Page(id: 2, headline: "Sees. Listens.", line: "Send a photo. Record a take. The tools do the rest — on the device."),
     ]
     static let tagline = "Agents that run on your phone."
+
+    #if LOOPL_MESH
+    private static let offlineMessage = "Download a model once. It can even answer a friend over Bluetooth when you choose Share on Mesh."
+    #else
+    private static let offlineMessage = "Download a model once. Your phone can answer even when you have no signal."
+    #endif
 }
 
 /// One story page: headline, supporting line, and the live scene in a phone-shaped card.

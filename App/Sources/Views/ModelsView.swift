@@ -76,7 +76,9 @@ struct ModelsView: View {
                 // 1 — what is on the phone. Empty = a calm shelf, not an error; the hint points down at where models come from.
                 Section {
                     ForEach(here) { spec in row(spec, onDevice: true) }
+                    #if LOOPL_MESH
                     NearbyProgramLink(engine: engine)
+                    #endif
                     if !here.contains(where: \.isDownloadable) {
                         // Nothing downloaded (Apple Intelligence may still be here): one calm line pointing at where models come from.
                         Label {

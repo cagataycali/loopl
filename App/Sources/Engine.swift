@@ -5,7 +5,9 @@ import Loopl
 import LooplRuntimes
 import LooplUI
 import LooplAppleTools
+#if LOOPL_MESH
 import LooplMesh
+#endif
 
 /// App-wide settings, persisted in UserDefaults. Generation limits are not
 /// settings any more: the loop runs until the model stops, the context is the
@@ -221,6 +223,7 @@ public final class Engine {
     public let hub: SubAgentHub
     /// One loaded model, many agents: the parent and every child take this gate for each model call (FIFO).
     private let gate = ModelGate()
+    #if LOOPL_MESH
     let nearby = NearbyProgram()
 
     var canHost: Bool { loadedModel?.isDownloadable == true && model != nil && !isGenerating }
@@ -230,6 +233,14 @@ public final class Engine {
         if demo { nearby.startDemo(model: model, spec: spec, gate: gate) }
         else { nearby.start(model: model, spec: spec, gate: gate) }
     }
+    #endif
+
+    func stopNearby() {
+        #if LOOPL_MESH
+        nearby.stop()
+        #endif
+    }
+
     /// Background children that finished while the parent was busy or the user was typing — woken in order when idle.
     private(set) var pendingWakes: [SubAgentEnvelope] = []
     /// The composer has focus and text in it: a wake waits (wake.ts: never run an autonomous turn over a human mid-sentence).
@@ -448,7 +459,7 @@ public final class Engine {
 
     /// Switch to `spec`: download if needed (progress inline), then load. Remembers the choice.
     public func select(_ spec: ModelSpec) async {
-        nearby.stop()
+        stopNearby()
         lastError = nil
         // Taken BEFORE a download: while the files come in, `readiness` is `.downloading`, so `loadedModel` reads nil
         // even though the previous model is still running. `load` needs the spec to bring it back if the new one fails.
@@ -505,7 +516,7 @@ public final class Engine {
     /// when either model alone fits. Disk is the library; RAM holds one model. If the new load fails, the previous
     /// model is reloaded from disk (`fallback`) — one extra load on the failure path instead of a kill on the common one.
     private func load(_ spec: ModelSpec, repaired: Bool, fallback: ModelSpec? = nil) async {
-        nearby.stop()
+        stopNearby()
         // Same guard as the other mutators (`tapControl`, `newConversation`, …): a switch mid-answer would now unload
         // the model the agent is streaming from. Before, the old model stayed resident until the new one had loaded,
         // so a switch during a turn "worked" by accident; the picker row refuses it, but the context menu, Retry /
@@ -610,7 +621,7 @@ public final class Engine {
     }
 
     public func unload() async {
-        nearby.stop()
+        stopNearby()
         await model?.unload()
         model = nil; agent = nil
         readiness = .idle

@@ -6,7 +6,7 @@ loopl is a Swift 6 package (the SDK) and an iOS app built on it. Everything runs
 
 ```sh
 swift test                                                     # the SDK, on macOS
-brew install xcodegen && xcodegen generate -s App/project.yml  # the app → App/LooplApp.xcodeproj
+brew install xcodegen && scripts/generate-app.sh              # the app → App/LooplApp.xcodeproj
 scripts/fetch-llama-xcframework.sh --with-sim                  # once, for the GGUF runtime
 ```
 

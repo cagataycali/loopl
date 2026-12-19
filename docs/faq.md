@@ -14,7 +14,7 @@ hide:
     Yes. Open **Models → Share on Mesh** and follow the [Bluetooth invitation guide](app/mesh.md). You can try it on one device first.
 
 ??? question "How do I get help?"
-    Email [cagatay.developer@gmail.com](mailto:cagatay.developer@gmail.com) or visit [Support](support.md).
+    Email <!--email_off-->[cagatay.developer@gmail.com](mailto:cagatay.developer@gmail.com)<!--/email_off--> or visit [Support](support.md).
 
 ??? question "Is it really free?"
     Local chat, Bluetooth hosting and the open-source SDK are free. Optional training on Hugging Face Jobs uses paid compute on your own account.

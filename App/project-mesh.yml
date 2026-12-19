@@ -1,0 +1,16 @@
+# Explicitly request the Bluetooth host. A missing SDK fails dependency
+# resolution for this configuration, so a requested host can't disappear.
+include:
+  - project.yml
+targets:
+  LooplApp:
+    dependencies:
+      - package: Loopl
+        product: LooplMesh
+    settings:
+      base:
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) LOOPL_MESH"
+  LooplUITests:
+    settings:
+      base:
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) LOOPL_MESH"

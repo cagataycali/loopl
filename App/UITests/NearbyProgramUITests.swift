@@ -1,3 +1,4 @@
+#if LOOPL_MESH
 import XCTest
 
 @MainActor
@@ -106,3 +107,4 @@ final class NearbyProgramUITests: XCTestCase {
         XCTAssertFalse(app.descendants(matching: .any).matching(identifier: "mesh-demo-answer").firstMatch.exists)
     }
 }
+#endif

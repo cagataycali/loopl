@@ -54,7 +54,7 @@ for try await event in agent.stream("Torch on, and how do I say 'where is the ex
 | `LooplRuntimes` | MLX (Metal, vision), llama.cpp (GGUF), Apple Foundation Models |
 | `LooplAppleTools` | `generate_image`, `generate_voice`, `transcribe`, `translate`, `describe_image`, `flashlight`, `vibrate`, `open_app` |
 | `LooplUI` | SwiftUI transcript, tool rows, approval card |
-| `LooplMesh` | One approved Bluetooth guest can ask a downloaded model questions |
+| `LooplMesh` | With the optional Bluetooth SDK, one approved guest can ask a downloaded model questions |
 
 [Get started](https://loopl.dev/start/) · [Write a tool](https://loopl.dev/sdk/tools/) · [API reference](https://loopl.dev/api/)
 
@@ -121,10 +121,21 @@ Model → tools → model, until the model answers. No iteration cap. A failed c
 ## Build from source
 
 ```sh
-swift test                                                     # SDK, macOS
-brew install xcodegen && xcodegen generate -s App/project.yml  # the app → App/LooplApp.xcodeproj
-scripts/fetch-llama-xcframework.sh --with-sim                  # once, for GGUF
+brew install xcodegen
+scripts/fetch-llama-xcframework.sh --with-sim  # optional, for GGUF
+scripts/generate-app.sh                      # App/LooplApp.xcodeproj
+swift test                                   # SDK, macOS
 ```
+
+The standard SDK and app build without a Bluetooth checkout. To include **Share on Mesh**, use an authorized local checkout of the separate Bluetooth Messaging Swift package. The setup script reads the pinned revision into the ignored `Vendor` folder. It does not fetch files or publish the SDK.
+
+```sh
+scripts/prepare-mesh.sh /path/to/bluetooth-messaging
+scripts/generate-app.sh
+swift test --filter NearbyProgramTests
+```
+
+For a distribution build with Bluetooth, generate with `xcodegen generate -s App/project-mesh.yml` explicitly. This configuration fails if the SDK is missing.
 
 ## Docs
 

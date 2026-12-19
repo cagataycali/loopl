@@ -40,8 +40,6 @@ targets:
     - package: Loopl
       product: LooplRuntimes
     - package: Loopl
-      product: LooplMesh
-    - package: Loopl
       product: LooplUI
     - package: Loopl
       product: LooplAppleTools

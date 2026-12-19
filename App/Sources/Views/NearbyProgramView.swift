@@ -1,3 +1,4 @@
+#if LOOPL_MESH
 import SwiftUI
 import Loopl
 import LooplMesh
@@ -353,3 +354,4 @@ private extension View {
             .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20))
     }
 }
+#endif

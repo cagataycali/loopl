@@ -10,7 +10,7 @@ struct AppPrivacyView: View {
         List {
             Section("On this device") {
                 item("cpu", "Chat is local", "Downloaded models and Apple’s on-device model answer here. Ordinary chat does not send prompts to a third-party AI service. No account is required.")
-                item("folder", "Your history", "Chats, attachments and tool results can be saved on this device. Delete conversations in History and downloaded models in Models. Your guest’s Mesh questions stay out of History.")
+                item("folder", "Your history", "Chats, attachments and tool results can be saved on this device. Delete conversations in History and downloaded models in Models.")
                 item("note.text", "Remembered notes", "The remember tool keeps notes separately from chats. Deleting a conversation doesn’t delete these notes.")
                 if savedNotes > 0 {
                     Button("Clear remembered notes (\(savedNotes))", role: .destructive) { clearingNotes = true }
@@ -25,7 +25,9 @@ struct AppPrivacyView: View {
             Section("Only when you choose") {
                 item("arrow.down.circle", "Hugging Face", "Model downloads, searches and update checks send model names or search terms and connection details such as your IP address to Hugging Face. A token is optional for public models. Sign out in Settings to remove it from Keychain.")
                 item("square.and.arrow.up", "Share or train", "Only a separate approval can upload selected chats and included media to your private Hugging Face dataset. Another approval lets Hugging Face Jobs use a dataset for paid training. Manage and delete those copies in your Hugging Face account.")
-                item("antenna.radiowaves.left.and.right", "Share on Mesh", "Nearby devices see a temporary name, ID and program listing. One guest you approve can send questions, notes and supported photos. They receive the replies over encrypted Bluetooth and can keep a copy. Stop sharing to end access.")
+                #if LOOPL_MESH
+                item("antenna.radiowaves.left.and.right", "Share on Mesh", "Nearby devices see a temporary name, ID and program listing. One guest you approve can send questions, notes and supported photos. They receive the replies over encrypted Bluetooth and can keep a copy. Guest questions stay out of History. Stop sharing to end access.")
+                #endif
                 item("hand.raised", "Tools", "Review each web request and app link before it leaves loopl. A tool result may contain personal information. Apple can receive rounded coordinates to look up a place name when you approve. Offline mode blocks web requests and Hub access.")
             }
             Section {

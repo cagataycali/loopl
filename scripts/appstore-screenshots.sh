@@ -27,7 +27,7 @@ if xcrun simctl list devicetypes | grep -q "iPhone-11-Pro-Max" && [ -n "$RUNTIME
 fi
 
 if [ "${1:-}" != "--skip-build" ]; then
-  xcodegen generate -s App/project.yml -q
+  ./scripts/generate-app.sh -q
   xcodebuild -project App/LooplApp.xcodeproj -scheme loopl -configuration Debug -sdk iphonesimulator \
     -destination "id=$UD69" -derivedDataPath "$DD" build CODE_SIGNING_ALLOWED=NO -quiet
 fi

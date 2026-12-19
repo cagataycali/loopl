@@ -7,7 +7,7 @@ hide:
 
 # loopl support
 
-**[Email cagatay.developer@gmail.com](mailto:cagatay.developer@gmail.com?subject=loopl%20support)** to ask a question, report a problem, request accessibility help or make a privacy request. This is the official app support address for loopl, maintained by Çağatay Çalı.
+**<!--email_off-->[Email cagatay.developer@gmail.com](mailto:cagatay.developer@gmail.com?subject=loopl%20support)<!--/email_off-->** to ask a question, report a problem, request accessibility help or make a privacy request. This is the official app support address for loopl, maintained by Çağatay Çalı.
 
 If you’re reporting a problem, include the device model, iOS or iPadOS version, the loopl version shown in Settings and the last step that worked. Please leave out private messages, photos, access tokens and Mesh invitations. You can contact support without a Hugging Face or GitHub account.
 

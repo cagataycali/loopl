@@ -174,7 +174,7 @@ func ask(_ model: any Model) async throws -> String {
 </section>
 
 <footer class="l-foot">
-<span>© 2026 Çağatay Çalı · <a href="mailto:cagatay.developer@gmail.com">cagatay.developer@gmail.com</a></span>
+<span>© 2026 Çağatay Çalı · <!--email_off--><a href="mailto:cagatay.developer@gmail.com">cagatay.developer@gmail.com</a><!--/email_off--></span>
 <nav aria-label="Footer"><a href="start/">Get started</a><a href="sdk/agent/">SDK</a><a href="models/">Models</a><a href="app/">App</a><a href="support/">Support</a><a href="privacy/">Privacy</a><a href="faq/">FAQ</a><a href="changelog/">Changelog</a><a href="api/">API</a><a href="https://github.com/cagataycali/loopl">GitHub</a></nav>
 </footer>
 

@@ -47,7 +47,7 @@ struct LooplApp: App {
             .onChange(of: scenePhase) { _, p in
                 if p == .active, engine != nil { store.refresh(); store.storage.retryLateMounts() }
                 if p == .background {
-                    engine?.nearby.stop()
+                    engine?.stopNearby()
                     engine?.saveNow()
                 }
             }

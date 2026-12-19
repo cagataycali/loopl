@@ -12,6 +12,12 @@ import Foundation
 let llamaXCFramework = "Vendor/llama.xcframework"
 let hasLlama = FileManager.default.fileExists(atPath: URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent(llamaXCFramework).path)
 
+// The separate Bluetooth SDK is optional. A public checkout must never try
+// to authenticate to another repository to build the core (or the app).
+let meshPath = "Vendor/bluetooth-messaging"
+let hasMesh = FileManager.default.fileExists(atPath: URL(fileURLWithPath: #filePath)
+    .deletingLastPathComponent().appendingPathComponent(meshPath + "/Package.swift").path)
+
 let package = Package(
     name: "Loopl",
     platforms: [.iOS(.v18), .macOS(.v15)],
@@ -19,8 +25,6 @@ let package = Package(
         // The SDK core — pure Swift (Foundation only). Agent loop, Model/Tool protocols,
         // tool-call parsers, prompt rendering, catalog, Hugging Face downloader.
         .library(name: "Loopl", targets: ["Loopl"]),
-        // Optional foreground program host. Importing the core alone never starts a radio.
-        .library(name: "LooplMesh", targets: ["LooplMesh"]),
         // Engines: MLXModel (mlx-swift-lm, Metal, real device; MLXVLM for vision checkpoints), AppleFoundationModel (iOS 26), GGUFModel.
         .library(name: "LooplRuntimes", targets: ["LooplRuntimes"]),
         // SwiftUI showcase components: ToolCallCard, TokenMeter, AgentTranscriptView, …
@@ -29,7 +33,6 @@ let package = Package(
         .library(name: "LooplAppleTools", targets: ["LooplAppleTools"]),
     ],
     dependencies: [
-        .package(url: "https://github.com/cagataycali/bluetooth-messaging.git", revision: "826d703c2a8875c4f697b96a244cb089127adb65"),
         // MLXLLM/MLXLMCommon moved out of mlx-swift-examples into mlx-swift-lm (3.x).
         // We link only MLXLLM + MLXLMCommon — never MLXHuggingFace (its macros pull
         // MLXFoundationModels, which needs iOS 27 types under the default trait).
@@ -41,12 +44,6 @@ let package = Package(
     ],
     targets: [
         .target(name: "Loopl", path: "Sources/Loopl", swiftSettings: [.swiftLanguageMode(.v6)]),
-        .target(name: "LooplMesh", dependencies: [
-            "Loopl", .product(name: "BluetoothMessaging", package: "bluetooth-messaging")
-        ]),
-        .testTarget(name: "LooplMeshTests", dependencies: [
-            "Loopl", "LooplMesh", "LooplRuntimes", .product(name: "BluetoothMessaging", package: "bluetooth-messaging")
-        ]),
         .target(
             name: "LooplRuntimes",
             dependencies: [
@@ -70,3 +67,13 @@ let package = Package(
                     resources: [.copy("Fixtures")], swiftSettings: [.swiftLanguageMode(.v6)]),
     ] + (hasLlama ? [.binaryTarget(name: "llama", path: llamaXCFramework)] : [])
 )
+
+if hasMesh {
+    package.dependencies.append(.package(path: meshPath))
+    let radio = Target.Dependency.product(name: "BluetoothMessaging", package: "bluetooth-messaging")
+    package.products.append(.library(name: "LooplMesh", targets: ["LooplMesh"]))
+    package.targets.append(.target(name: "LooplMesh", dependencies: ["Loopl", radio]))
+    package.targets.append(.testTarget(name: "LooplMeshTests", dependencies: [
+        "Loopl", "LooplMesh", "LooplRuntimes", radio
+    ]))
+}
